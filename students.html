@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Students - UniMaster</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#2D4CC8',
+                        secondary: '#42C3C3',
+                    }
+                }
+            }
+        }
+    </script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --royal-blue: #2D4CC8;
+            --gold-accent: #F5C257;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+
+        .dark body {
+            background-color: #111827;
+            color: #f3f4f6;
+        }
+
+        .gradient-text {
+            background: linear-gradient(135deg, var(--royal-blue), var(--gold-accent));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .dark .gradient-text {
+            background: linear-gradient(135deg, #60a5fa, #fbbf24);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .font-display {
+            font-family: 'Playfair Display', serif;
+        }
+    </style>
+    <script src="js/ThemeManager.js"></script>
+</head>
+
+<body class="bg-gradient-to-br from-gray-50 to-blue-50 dark:from-gray-900 dark:to-gray-800 min-h-screen">
+    <nav
+        class="bg-white/90 backdrop-blur-md shadow-lg fixed w-full top-0 z-50 dark:bg-gray-900/90 dark:border-b dark:border-gray-700">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center h-16">
+                <div class="flex items-center">
+                    <h1 class="text-2xl font-bold gradient-text font-display">UniMaster</h1>
+                </div>
+                <div class="hidden md:flex items-center space-x-4">
+                    <a href="dashboard.html" data-i18n="dashboard"
+                        class="text-gray-700 dark:text-gray-200 hover:text-blue-600 dark:hover:text-blue-400 px-3 py-2">Dashboard</a>
+                    <a href="users.html" data-i18n="users"
+                        class="text-gray-700 dark:text-gray-200 hover:text-blue-600 dark:hover:text-blue-400 px-3 py-2">Users</a>
+                    <a href="courses-admin.html" data-i18n="courses"
+                        class="text-gray-700 dark:text-gray-200 hover:text-blue-600 dark:hover:text-blue-400 px-3 py-2">Courses</a>
+                    <a href="assignments-admin.html" data-i18n="assignments"
+                        class="text-gray-700 dark:text-gray-200 hover:text-blue-600 dark:hover:text-blue-400 px-3 py-2">Assignments</a>
+                    <a href="resources-admin.html" data-i18n="resources"
+                        class="text-gray-700 dark:text-gray-200 hover:text-blue-600 dark:hover:text-blue-400 px-3 py-2">Resources</a>
+                    <a href="logs.html" data-i18n="logs"
+                        class="text-gray-700 dark:text-gray-200 hover:text-blue-600 dark:hover:text-blue-400 px-3 py-2">Logs</a>
+                    <a href="students.html" data-i18n="students"
+                        class="text-blue-600 dark:text-blue-400 font-semibold px-3 py-2">Students</a>
+
+                    <div id="settings-container" class="flex items-center space-x-2">
+                        <!-- Settings UI injected here -->
+                    </div>
+                    <button id="logout-btn"
+                        class="bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 px-4 py-2 rounded-lg hover:bg-red-100 dark:hover:bg-red-900/40"
+                        data-i18n="logout">Logout</button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <div class="max-w-7xl mx-auto px-4 pt-24 pb-12">
+        <h1 class="text-3xl font-bold mb-2 text-gray-900 dark:text-white" data-i18n="my_students">My Students</h1>
+        <p class="text-gray-600 dark:text-gray-300 mb-8" data-i18n="my_students_desc">View enrolled students and their
+            performance</p>
+
+        <div class="bg-white dark:bg-gray-800 rounded-lg shadow p-6 mb-6">
+            <div class="flex gap-4">
+                <input type="text" id="searchInput" placeholder="Search students..."
+                    class="flex-1 px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white focus:ring-2 focus:ring-blue-500"
+                    data-i18n-placeholder="search_students_placeholder">
+                <select id="filterCourse"
+                    class="px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white">
+                    <option value="" data-i18n="all_courses">All Courses</option>
+                </select>
+                <button onclick="exportCSV()"
+                    class="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 transition-colors"
+                    data-i18n="export">Export</button>
+            </div>
+        </div>
+
+        <div class="bg-white dark:bg-gray-800 rounded-lg shadow overflow-hidden">
+            <div id="tableContainer" class="overflow-x-auto"></div>
+            <div id="paginationContainer"></div>
+        </div>
+    </div>
+
+    <script src="js/DataManager.js"></script>
+    <script src="js/LangManager.js"></script>
+    <script src="js/AuthManager.js"></script>
+    <script>
+        const dataManager = new DataManager();
+        const authManager = new AuthManager(dataManager);
+        const langManager = new LangManager();
+        const themeManager = new ThemeManager();
+
+        // Inject settings UI
+        themeManager.injectSettingsUI('settings-container');
+        let currentPage = 1, itemsPerPage = 10, allData = [];
+        const columns = [{ key: 'studentId', label: 'ID' }, { key: 'name', label: 'Name' }, { key: 'email', label: 'Email' }, { key: 'courseName', label: 'Course' }, { key: 'grade', label: 'Grade' }, { key: 'attendance', label: 'Attendance' }];
+
+        function loadData() {
+            allData = dataManager.getAll('students') || [];
+            const courses = dataManager.getAll('coursesManage') || [];
+            const filterCourse = document.getElementById('filterCourse');
+            if (filterCourse) {
+                filterCourse.innerHTML = `<option value="" data-i18n="all_courses">${langManager.translate('all_courses') || 'All Courses'}</option>` +
+                    courses.map(c => `<option value="${c.id}">${c.code}</option>`).join('');
+            }
+            renderTable();
+        }
+
+        function filterData() {
+            let filtered = allData;
+            const search = document.getElementById('searchInput').value.toLowerCase();
+            const course = document.getElementById('filterCourse').value;
+            if (search) filtered = filtered.filter(i => Object.values(i).some(v => String(v).toLowerCase().includes(search)));
+            if (course) filtered = filtered.filter(i => i.courseId == course);
+            return filtered;
+        }
+
+        function renderTable() {
+            const filtered = filterData();
+            const pag = filtered.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
+            document.getElementById('tableContainer').innerHTML = `
+                <table class="min-w-full">
+                    <thead class="bg-gradient-to-r from-blue-600 to-purple-600 text-white">
+                        <tr>${columns.map(c => `<th class="px-6 py-3 text-left text-xs font-semibold uppercase">${c.label}</th>`).join('')}</tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-200 dark:divide-gray-700">
+                        ${pag.map(item => `<tr class="hover:bg-blue-50 dark:hover:bg-blue-900/20 text-gray-900 dark:text-gray-100">${columns.map(c => `<td class="px-6 py-4 text-sm">${item[c.key] || '-'}</td>`).join('')}</tr>`).join('')}
+                    </tbody>
+                </table>
+            `;
+            const pages = Math.ceil(filtered.length / itemsPerPage);
+            document.getElementById('paginationContainer').innerHTML = `
+                <div class="px-6 py-4 flex justify-between border-t dark:border-gray-700">
+                    <div class="text-gray-700 dark:text-gray-400">Showing ${((currentPage - 1) * itemsPerPage) + 1} to ${Math.min(currentPage * itemsPerPage, filtered.length)} of ${filtered.length}</div>
+                    <div class="flex gap-2">${Array.from({ length: Math.min(pages, 5) }, (_, i) => i + 1).map(p => `<button onclick="currentPage=${p};renderTable()" class="px-3 py-1 ${currentPage === p ? 'bg-blue-600 text-white' : 'bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300'} rounded hover:bg-blue-500 hover:text-white dark:hover:bg-blue-600 transition-colors">${p}</button>`).join('')}</div>
+                </div>
+            `;
+        }
+
+        function exportCSV() { const data = filterData(); const csv = [columns.map(c => c.label).join(','), ...data.map(r => columns.map(c => `"${r[c.key] || ''}"`).join(','))].join('\n'); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = 'students.csv'; a.click(); }
+
+        document.getElementById('searchInput').addEventListener('input', () => { currentPage = 1; renderTable() });
+        document.getElementById('filterCourse').addEventListener('change', () => { currentPage = 1; renderTable() });
+        document.getElementById('logout-btn').addEventListener('click', () => authManager.logout());
+        loadData();
+    </script>
+</body>
+
+</html>
