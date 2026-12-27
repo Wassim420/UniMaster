@@ -1,0 +1,15 @@
+{
+  "name": "unimaster-frontend",
+  "private": true,
+  "description": "UniMaster website: plain HTML and JavaScript styled with Tailwind CSS",
+  "scripts": {
+    "start": "http-server -p 3000 -c-1 .",
+    "build:css": "tailwindcss -i css/tailwind.input.css -o css/tailwind.css --minify",
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.49.0",
+    "http-server": "^14.1.1",
+    "tailwindcss": "^3.4.17"
+  }
+}

@@ -1,0 +1,84 @@
+/* Styles that Tailwind utilities do not cover. Shared by every page. */
+:root {
+    --royal-blue: #2D4CC8;
+    --midnight-navy: #0F1A30;
+    --gold-accent: #F5C257;
+    --soft-turquoise: #42C3C3;
+}
+
+html { scroll-behavior: smooth; scroll-padding-top: 5rem; }
+
+body {
+    font-family: 'Inter', sans-serif;
+    background: linear-gradient(135deg, #F7F9FC 0%, #EEF2FF 100%);
+    min-height: 100vh;
+}
+.dark body { background: linear-gradient(135deg, #1f2937 0%, #111827 100%); color: #f3f4f6; }
+
+.font-display { font-family: 'Playfair Display', serif; }
+
+.gradient-text {
+    background: linear-gradient(135deg, var(--royal-blue), var(--gold-accent));
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+}
+.dark .gradient-text {
+    background: linear-gradient(135deg, #60a5fa, #fbbf24);
+    -webkit-background-clip: text;
+    background-clip: text;
+}
+
+.card-hover { transition: transform 0.3s ease, box-shadow 0.3s ease; }
+.card-hover:hover { transform: translateY(-4px); box-shadow: 0 20px 40px rgba(45, 76, 200, 0.15); }
+
+/* Login */
+.aurora-canvas { position: fixed; inset: 0; z-index: -1; width: 100%; height: 100%; pointer-events: none; }
+.role-card, .glass-panel {
+    background: rgba(255, 255, 255, 0.9);
+    border: 1px solid rgba(45, 76, 200, 0.1);
+    box-shadow: 0 8px 24px rgba(15, 26, 48, 0.08);
+}
+.dark .role-card, .dark .glass-panel { background: rgba(31, 41, 55, 0.9); border-color: rgba(255, 255, 255, 0.1); }
+.role-card { transition: transform 0.3s ease; }
+.role-card:hover { transform: translateY(-8px); }
+
+/* Dashboard */
+.hero-bg {
+    position: relative;
+    overflow: hidden;
+    background: linear-gradient(135deg, var(--royal-blue) 0%, var(--midnight-navy) 100%);
+}
+.hero-bg::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: url('../images/hero-campus.png') center/cover;
+    opacity: 0.3;
+}
+.hero-content { position: relative; z-index: 1; }
+.ai-assistant-container {
+    background: linear-gradient(135deg, rgba(66, 195, 195, 0.12), rgba(45, 76, 200, 0.12));
+    border: 1px solid rgba(66, 195, 195, 0.3);
+}
+
+/* Courses */
+.search-container { background: rgba(255, 255, 255, 0.95); }
+.dark .search-container { background: #1f2937; }
+.filter-button.active, .dark .filter-button.active { background: var(--royal-blue); color: white; }
+
+/* Quiz */
+.quiz-container { background: rgba(255, 255, 255, 0.95); border: 1px solid rgba(45, 76, 200, 0.1); }
+.dark .quiz-container { background: rgba(31, 41, 55, 0.95); border-color: rgba(255, 255, 255, 0.1); }
+.quiz-option:hover { background: rgba(45, 76, 200, 0.05); }
+.quiz-option.selected { background: rgba(45, 76, 200, 0.12); border-color: var(--royal-blue); }
+.progress-circle, .timer-circle { transform: rotate(-90deg); }
+.progress-circle-bg, .timer-circle-bg { fill: none; stroke: #e5e7eb; stroke-width: 6; }
+.progress-circle-fill, .timer-circle-fill { fill: none; stroke-width: 6; transition: stroke-dashoffset 0.5s ease; }
+.progress-circle-fill { stroke: var(--soft-turquoise); }
+.timer-circle-fill { stroke: var(--gold-accent); }
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before { transition: none !important; }
+    html { scroll-behavior: auto; }
+}

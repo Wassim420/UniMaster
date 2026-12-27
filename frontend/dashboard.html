@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>UniMaster - Smart University Management System</title>
+    <link rel="stylesheet" href="css/tailwind.css">
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Playfair+Display:wght@400;600;700&display=swap"
+        rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/typed.js/2.0.12/typed.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/echarts/5.4.3/echarts.min.js"></script>
+</head>
+
+<body class="dark:bg-gray-900 transition-colors duration-300">
+    <!-- Aurora Background Canvas -->
+    <canvas id="aurora-canvas" class="aurora-canvas"></canvas>
+    <nav id="app-nav"></nav>
+
+    <!-- Hero Section -->
+    <section class="hero-bg pt-28 pb-16">
+        <div class="hero-content max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="text-center">
+                <h1 class="text-5xl md:text-7xl font-bold text-white mb-6 font-display">
+                    <span data-i18n="welcome_hero">Welcome to</span> <span id="hero-typed-text"
+                        class="text-yellow-300"></span>
+                </h1>
+                <p class="text-xl md:text-2xl text-blue-100 mb-8 max-w-3xl mx-auto" data-i18n="hero_subtitle">
+                    One place for courses, quizzes, assignments and academic progress.
+                </p>
+                <div class="flex flex-col sm:flex-row gap-4 justify-center">
+                    <a href="#ai-assistant" class="bg-yellow-400 text-gray-900 px-8 py-3 rounded-lg font-semibold hover:bg-yellow-300 transition-colors"
+                        data-i18n="explore_ai">Explore AI Assistant</a>
+                    <a href="#overview" class="bg-transparent border-2 border-white text-white px-8 py-3 rounded-lg font-semibold hover:bg-white hover:text-blue-600 transition-colors"
+                        data-i18n="view_overview">View my overview</a>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Dashboard Overview -->
+    <section id="overview" class="py-16 -mt-8 relative z-10">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <!-- Stats Cards -->
+            <div id="dashboard-stats-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-12"></div>
+
+
+            <!-- Main Dashboard Content -->
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                <!-- AI Assistant Panel -->
+                <div class="lg:col-span-2">
+                    <div id="ai-assistant" class="ai-assistant-container rounded-xl p-6 mb-8 ">
+                        <div class="flex items-center mb-6">
+                            <div
+                                class="w-12 h-12 bg-gradient-to-r from-blue-500 to-purple-600 rounded-full flex items-center justify-center mr-4">
+                                <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                        d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z">
+                                    </path>
+                                </svg>
+                            </div>
+                            <div>
+                                <h3 class="text-xl font-semibold text-gray-800 dark:text-gray-100"
+                                    data-i18n="ai_assistant">AI Teaching Assistant</h3>
+                                <p class="text-gray-600 dark:text-gray-400 text-sm" data-i18n="ai_demo_note">Demo with scripted answers, not a live AI model</p>
+                            </div>
+                        </div>
+
+                        <!-- Chat Messages -->
+                        <div id="ai-chat-messages"
+                            class="h-64 overflow-y-auto mb-4 p-4 bg-gray-50 dark:bg-gray-800 rounded-lg border dark:border-gray-700">
+                            <div
+                                class="chat-message ai-message mb-4 p-3 rounded-lg max-w-xs bg-white dark:bg-gray-700 dark:text-white border dark:border-gray-600">
+                                <p class="text-sm">Hello! I'm your AI teaching assistant. How can I help you learn
+                                    today?</p>
+                            </div>
+                        </div>
+
+                        <!-- Quick Actions -->
+                        <div class="grid grid-cols-2 gap-3 mb-4">
+                            <button
+                                class="ai-quick-action bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200 px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-200 dark:hover:bg-blue-800 transition-colors"
+                                data-i18n="ai_explain" data-message="Explain machine learning">Explain this</button>
+                            <button
+                                class="ai-quick-action bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200 px-4 py-2 rounded-lg text-sm font-medium hover:bg-green-200 dark:hover:bg-green-800 transition-colors"
+                                data-i18n="ai_summarize" data-message="Summarize my last lecture">Summarize file</button>
+                            <button
+                                class="ai-quick-action bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200 px-4 py-2 rounded-lg text-sm font-medium hover:bg-purple-200 dark:hover:bg-purple-800 transition-colors"
+                                data-i18n="ai_quiz_me" data-message="Give me a quiz">Generate quiz</button>
+                            <button
+                                class="ai-quick-action bg-orange-100 text-orange-800 dark:bg-orange-900 dark:text-orange-200 px-4 py-2 rounded-lg text-sm font-medium hover:bg-orange-200 dark:hover:bg-orange-800 transition-colors"
+                                data-i18n="ai_ask" data-message="What can you help me with?">Ask anything</button>
+                        </div>
+
+                        <!-- Chat Input -->
+                        <div class="flex space-x-3">
+                            <input type="text" id="ai-chat-input" aria-label="Message" data-i18n-placeholder="ai_placeholder" placeholder="Type your question here..."
+                                class="flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                            <button id="ai-send-button"
+                                class="bg-blue-600 text-white px-6 py-2 rounded-lg hover:bg-blue-700 transition-colors font-medium">
+                                Send
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Recent Activity -->
+                    <div
+                        class="bg-white rounded-xl shadow-lg p-6  dark:bg-gray-800 dark:border-gray-700">
+                        <h3 id="recent-activity-title"
+                            class="text-xl font-semibold text-gray-800 dark:text-gray-100 mb-6"
+                            data-i18n="recent_activity">Recent Activity
+                        </h3>
+                        <div id="recent-activity-list" class="space-y-4"></div>
+                    </div>
+                </div>
+
+                <!-- Sidebar -->
+                <div class="space-y-6">
+                    <!-- Quick Stats -->
+                    <div
+                        class="bg-white rounded-xl shadow-lg p-6  dark:bg-gray-800 dark:border-gray-700">
+                        <h3 id="quick-stats-title" class="text-lg font-semibold text-gray-800 dark:text-gray-100 mb-4"
+                            data-i18n="quick_stats">Quick Stats</h3>
+                        <div id="quick-stats-list" class="space-y-4"></div>
+                    </div>
+
+
+                    <!-- Upcoming Deadlines/Tasks -->
+                    <div
+                        class="bg-white rounded-xl shadow-lg p-6  dark:bg-gray-800 dark:border-gray-700">
+                        <h3 id="upcoming-tasks-title"
+                            class="text-lg font-semibold text-gray-800 dark:text-gray-100 mb-4"
+                            data-i18n="upcoming_deadlines">Upcoming
+                            Deadlines</h3>
+                        <div id="upcoming-tasks-list" class="space-y-3"></div>
+                    </div>
+
+
+                    <!-- Achievements (students only) -->
+                    <div id="achievements-panel" class="hidden bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6">
+                        <h3 class="text-lg font-semibold text-gray-800 dark:text-white mb-4" data-i18n="achievements">
+                            Achievements</h3>
+                        <div id="achievements-list" class="space-y-3"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="bg-gray-900 text-white py-12">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="text-center">
+                <h3 class="text-2xl font-bold gradient-text font-display mb-4">UniMaster</h3>
+                <p class="text-gray-400 mb-8 max-w-2xl mx-auto">
+                    Empowering students and educators with cutting-edge technology for enhanced learning experiences.
+                </p>
+                <div class="border-t border-gray-800 pt-8">
+                    <p class="text-gray-500 text-sm">
+                        © 2026 UniMaster
+                    </p>
+                </div>
+            </div>
+        </div>
+    </footer>
+
+    <script src="js/utils.js"></script>
+    <script src="js/DataManager.js"></script>
+    <script src="js/LangManager.js"></script>
+    <script src="js/ThemeManager.js"></script>
+    <script src="js/AuthManager.js"></script>
+    <script src="js/app.js"></script>
+    <script src="js/effects.js"></script>
+    <script src="js/student.js"></script>
+    <script src="js/pages/dashboard.js"></script>
+</body>
+
+</html>

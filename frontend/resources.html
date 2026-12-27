@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Course Resources - UniMaster</title>
+    <link rel="stylesheet" href="css/tailwind.css">
+    <link rel="stylesheet" href="css/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Playfair+Display:wght@400;600;700&display=swap" rel="stylesheet">
+</head>
+
+<body class="bg-gradient-to-br from-gray-50 to-blue-50 dark:from-gray-900 dark:to-gray-800 min-h-screen">
+    <nav id="app-nav"></nav>
+
+    <div class="max-w-7xl mx-auto px-4 pt-24 pb-12">
+        <h1 class="text-3xl font-bold mb-2 text-gray-900 dark:text-white" data-i18n="course_resources">Course Resources
+        </h1>
+        <p class="text-gray-600 dark:text-gray-300 mb-8" data-i18n="course_resources_desc">Manage course materials and
+            resources</p>
+
+        <div class="bg-white dark:bg-gray-800 rounded-lg shadow p-6 mb-6">
+            <div class="flex gap-4">
+                <input type="text" id="searchInput" placeholder="Search resources..."
+                    class="flex-1 px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white focus:ring-2 focus:ring-blue-500"
+                    data-i18n-placeholder="search_resources_placeholder">
+                <select id="filterType"
+                    class="px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white">
+                    <option value="" data-i18n="all_types">All Types</option>
+                    <option value="PDF">PDF</option>
+                    <option value="Video" data-i18n="video">Video</option>
+                    <option value="Link" data-i18n="link">Link</option>
+                </select>
+                <button data-action="export"
+                    class="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 transition-colors"
+                    data-i18n="export">Export</button>
+                <button data-action="create"
+                    class="bg-blue-600 text-white px-6 py-2 rounded-lg hover:bg-blue-700 transition-colors"
+                    data-i18n="add_resource">+ Add Resource</button>
+            </div>
+        </div>
+
+        <div class="bg-white dark:bg-gray-800 rounded-lg shadow overflow-hidden">
+            <div id="tableContainer" class="overflow-x-auto"></div>
+            <div id="paginationContainer"></div>
+        </div>
+    </div>
+
+    <div id="crudModal" data-modal class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+        <div class="bg-white dark:bg-gray-800 rounded-lg p-8 max-w-2xl w-full mx-4">
+            <h2 id="modalTitle" class="text-2xl font-bold mb-6 dark:text-white" data-create="add_resource" data-edit="edit_resource">Add Resource
+            </h2>
+            <form id="crudForm">
+                <div class="grid gap-4">
+                    <div><label class="block text-sm font-medium mb-2 dark:text-gray-300"
+                            data-i18n="title">Title*</label><input type="text" name="title" required
+                            class="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white">
+                    </div>
+                    <div><label class="block text-sm font-medium mb-2 dark:text-gray-300" data-i18n="type">Type*</label>
+                        <select name="type"
+                            class="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white">
+                            <option value="PDF">PDF</option>
+                            <option value="Video" data-i18n="video">Video</option>
+                            <option value="Link" data-i18n="link">Link</option>
+                        </select>
+                    </div>
+                    <div><label class="block text-sm font-medium mb-2 dark:text-gray-300"
+                            data-i18n="course">Course*</label><select name="courseId" id="courseSelect"
+                            class="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white"></select>
+                    </div>
+                    <div><label class="block text-sm font-medium mb-2 dark:text-gray-300"
+                            data-i18n="size">Size</label><input type="text" name="size"
+                            class="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white">
+                    </div>
+                </div>
+                <div class="flex gap-4 mt-6">
+                    <button type="submit"
+                        class="flex-1 bg-blue-600 text-white py-2 rounded-lg hover:bg-blue-700 transition-colors"
+                        data-i18n="save">Save</button>
+                    <button type="button" data-action="close"
+                        class="flex-1 bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 py-2 rounded-lg hover:bg-gray-300 dark:hover:bg-gray-600 transition-colors"
+                        data-i18n="cancel">Cancel</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="deleteModal" data-modal class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+        <div class="bg-white dark:bg-gray-800 rounded-lg p-8 max-w-md w-full mx-4">
+            <h2 class="text-xl font-bold mb-4 dark:text-white" data-i18n="confirm_delete">Confirm Delete</h2>
+            <p class="text-gray-600 dark:text-gray-300 mb-6" data-i18n="delete_resource_confirmation_msg">Delete this
+                resource?</p>
+            <div class="flex gap-4">
+                <button data-action="confirm-delete"
+                    class="flex-1 bg-red-600 text-white py-2 rounded-lg hover:bg-red-700 transition-colors"
+                    data-i18n="delete">Delete</button>
+                <button data-action="close"
+                    class="flex-1 bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 py-2 rounded-lg hover:bg-gray-300 dark:hover:bg-gray-600 transition-colors"
+                    data-i18n="cancel">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="js/utils.js"></script>
+    <script src="js/DataManager.js"></script>
+    <script src="js/LangManager.js"></script>
+    <script src="js/ThemeManager.js"></script>
+    <script src="js/AuthManager.js"></script>
+    <script src="js/app.js"></script>
+    <script src="js/TablePage.js"></script>
+    <script src="js/pages/resources.js"></script>
+</body>
+
+</html>

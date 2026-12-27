@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login - UniMaster</title>
+    <link rel="stylesheet" href="css/tailwind.css">
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Playfair+Display:wght@400;600;700&display=swap"
+        rel="stylesheet">
+
+    <!-- Custom Styles (Reused from template) -->
+</head>
+
+<body
+    class="flex items-center justify-center min-h-screen p-4 overflow-y-auto dark:bg-gray-900 transition-colors duration-300">
+    <!-- Aurora Background Canvas -->
+    <canvas id="aurora-canvas" class="aurora-canvas"></canvas>
+
+    <!-- Settings Container -->
+    <div id="settings-container" class="absolute top-4 right-4 z-50"></div>
+
+    <div class="w-full max-w-6xl relative z-10">
+        <!-- Header -->
+        <div class="text-center mb-12 animate-fade-down">
+            <h1 class="text-5xl md:text-7xl font-bold mb-4 font-display gradient-text">UniMaster</h1>
+            <p class="text-xl text-gray-600 dark:text-gray-300" data-i18n="app_tagline">Smart University Management
+                System</p>
+        </div>
+
+        <!-- Section 1: Role Selection -->
+        <div id="role-selection" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 px-4">
+            <!-- Student -->
+            <button type="button" class="role-card p-8 rounded-2xl text-center group" data-role="Student">
+                <div
+                    class="role-icon-wrapper w-20 h-20 mx-auto mb-6 bg-blue-100 rounded-full flex items-center justify-center text-blue-600 group-hover:bg-blue-600 group-hover:text-white transition-colors">
+                    <svg class="w-10 h-10" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M12 14l9-5-9-5-9 5 9 5z"></path>
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M12 14l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14z">
+                        </path>
+                    </svg>
+                </div>
+                <h3 class="text-xl font-bold text-gray-800 dark:text-gray-100 mb-2" data-i18n="student">Student</h3>
+                <p class="text-sm text-gray-500 dark:text-gray-400" data-i18n="role_student_desc">Access courses, quizzes, and track progress</p>
+            </button>
+
+            <!-- Professor -->
+            <button type="button" class="role-card p-8 rounded-2xl text-center group" data-role="Professor">
+                <div
+                    class="role-icon-wrapper w-20 h-20 mx-auto mb-6 bg-purple-100 rounded-full flex items-center justify-center text-purple-600 group-hover:bg-purple-600 group-hover:text-white transition-colors">
+                    <svg class="w-10 h-10" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M21 13.255A23.931 23.931 0 0112 15c-3.183 0-6.22-.62-9-1.745M16 6V4a2 2 0 00-2-2h-4a2 2 0 00-2 2v2m4 6h.01M5 20h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z">
+                        </path>
+                    </svg>
+                </div>
+                <h3 class="text-xl font-bold text-gray-800 dark:text-gray-100 mb-2" data-i18n="professor">Professor</h3>
+                <p class="text-sm text-gray-500 dark:text-gray-400" data-i18n="role_professor_desc">Manage classes, grades, and assignments</p>
+            </button>
+
+            <!-- Admin -->
+            <button type="button" class="role-card p-8 rounded-2xl text-center group" data-role="Admin">
+                <div
+                    class="role-icon-wrapper w-20 h-20 mx-auto mb-6 bg-green-100 rounded-full flex items-center justify-center text-green-600 group-hover:bg-green-600 group-hover:text-white transition-colors">
+                    <svg class="w-10 h-10" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z">
+                        </path>
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                    </svg>
+                </div>
+                <h3 class="text-xl font-bold text-gray-800 dark:text-gray-100 mb-2" data-i18n="admin">Admin</h3>
+                <p class="text-sm text-gray-500 dark:text-gray-400" data-i18n="role_admin_desc">System configuration and user management</p>
+            </button>
+
+            <!-- Direction -->
+            <button type="button" class="role-card p-8 rounded-2xl text-center group" data-role="Direction">
+                <div
+                    class="role-icon-wrapper w-20 h-20 mx-auto mb-6 bg-orange-100 rounded-full flex items-center justify-center text-orange-600 group-hover:bg-orange-600 group-hover:text-white transition-colors">
+                    <svg class="w-10 h-10" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4">
+                        </path>
+                    </svg>
+                </div>
+                <h3 class="text-xl font-bold text-gray-800 dark:text-gray-100 mb-2" data-i18n="direction">Direction</h3>
+                <p class="text-sm text-gray-500 dark:text-gray-400" data-i18n="role_direction_desc">Overview reports and strategic planning</p>
+            </button>
+        </div>
+
+        <!-- Section 2: Auth Form (Hidden initially) -->
+        <div id="auth-container" class="hidden flex justify-center">
+            <div class="glass-panel w-full max-w-md p-8 rounded-2xl relative">
+                <button type="button" id="back-btn"
+                    class="absolute top-6 left-6 text-gray-500 hover:text-blue-600 transition-colors flex items-center text-sm font-medium">
+                    <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7">
+                        </path>
+                    </svg>
+                    Back
+                </button>
+
+                <div class="text-center mb-8 mt-6">
+                    <h2 id="auth-title" class="text-2xl font-bold text-gray-800 dark:text-white" data-i18n="login">Login
+                    </h2>
+                    <p id="auth-subtitle" class="text-gray-600 dark:text-gray-300 text-sm mt-1"
+                        data-i18n="please_enter_details">Please enter your details to continue</p>
+                    <div id="selected-role-badge"
+                        class="inline-block mt-3 px-3 py-1 bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-300 rounded-full text-xs font-semibold uppercase tracking-wide">
+                        Student
+                    </div>
+                </div>
+
+                <p id="auth-error" role="alert"
+                    class="hidden mb-4 p-3 rounded-lg text-sm bg-red-50 text-red-700 dark:bg-red-900/30 dark:text-red-300"></p>
+
+                <!-- Login Form -->
+                <form id="login-form" class="space-y-4">
+                    <div>
+                        <label for="login-email" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1" data-i18n="email_address">Email Address</label>
+                        <input id="login-email" name="email" autocomplete="username" type="email" required
+                            class="w-full px-4 py-3 rounded-lg border border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
+                            placeholder="name@example.com">
+                    </div>
+                    <div>
+                        <label for="login-password" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1" data-i18n="password">Password</label>
+                        <input id="login-password" name="password" autocomplete="current-password" type="password" required
+                            class="w-full px-4 py-3 rounded-lg border border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
+                            placeholder="••••••••">
+                    </div>
+
+                    <button type="submit"
+                        class="w-full bg-gradient-to-r from-blue-600 to-purple-600 text-white font-bold py-3 px-4 rounded-lg hover:shadow-lg transform hover:-translate-y-0.5 transition-all duration-200"
+                        data-i18n="sign_in">
+                        Sign In
+                    </button>
+                </form>
+
+                <!-- Signup Form (Hidden) -->
+                <form id="signup-form" class="hidden space-y-4">
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label for="signup-firstName" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
+                                data-i18n="first_name">First Name</label>
+                            <input id="signup-firstName" name="firstName" autocomplete="given-name" type="text" required
+                                class="w-full px-4 py-3 rounded-lg border border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
+                                placeholder="John">
+                        </div>
+                        <div>
+                            <label for="signup-lastName" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
+                                data-i18n="last_name">Last Name</label>
+                            <input id="signup-lastName" name="lastName" autocomplete="family-name" type="text" required
+                                class="w-full px-4 py-3 rounded-lg border border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
+                                placeholder="Doe">
+                        </div>
+                    </div>
+                    <div>
+                        <label for="signup-email" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
+                            data-i18n="email_address">Email Address</label>
+                        <input id="signup-email" name="email" autocomplete="email" type="email" required
+                            class="w-full px-4 py-3 rounded-lg border border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
+                            placeholder="name@example.com">
+                    </div>
+                    <div>
+                        <label for="signup-password" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
+                            data-i18n="password">Password</label>
+                        <input id="signup-password" name="password" autocomplete="new-password" type="password" required minlength="6"
+                            class="w-full px-4 py-3 rounded-lg border border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
+                            placeholder="••••••••">
+                    </div>
+                    <div>
+                        <label for="signup-confirm" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
+                            data-i18n="confirm_password">Confirm Password</label>
+                        <input id="signup-confirm" name="confirm" autocomplete="new-password" type="password" required minlength="6"
+                            class="w-full px-4 py-3 rounded-lg border border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
+                            placeholder="••••••••">
+                    </div>
+
+                    <button type="submit"
+                        class="w-full bg-gradient-to-r from-blue-600 to-purple-600 text-white font-bold py-3 px-4 rounded-lg hover:shadow-lg transform hover:-translate-y-0.5 transition-all duration-200"
+                        data-i18n="create_account">
+                        Create Account
+                    </button>
+                </form>
+
+                <button type="button" id="demo-btn" data-i18n="use_demo"
+                    class="w-full mt-4 py-3 px-4 rounded-lg border border-blue-600 text-blue-600 dark:text-blue-400 dark:border-blue-400 font-semibold hover:bg-blue-50 dark:hover:bg-blue-900/20">
+                    Try the demo account</button>
+
+                <div id="toggle-row" class="mt-6 text-center text-sm text-gray-600 dark:text-gray-300">
+                    <span id="toggle-text" data-i18n="dont_have_account">Don't have an account?</span>
+                    <button type="button" id="toggle-btn"
+                        class="text-blue-600 font-semibold hover:underline ml-1" data-i18n="sign_up">Sign Up</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="js/utils.js"></script>
+    <script src="js/DataManager.js"></script>
+    <script src="js/LangManager.js"></script>
+    <script src="js/ThemeManager.js"></script>
+    <script src="js/AuthManager.js"></script>
+    <script src="js/effects.js"></script>
+    <script src="js/pages/login.js"></script>
+</body>
+
+</html>

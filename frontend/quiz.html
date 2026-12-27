@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quiz System - UniMaster</title>
+    <link rel="stylesheet" href="css/tailwind.css">
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Playfair+Display:wght@400;600;700&display=swap"
+        rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/echarts/5.4.3/echarts.min.js"></script>
+</head>
+
+<body>
+    <nav id="app-nav"></nav>
+
+    <!-- Header Section -->
+    <section class="pt-28 pb-8 bg-gradient-to-r from-purple-600 to-blue-700">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="text-center">
+                <h1 class="text-4xl md:text-5xl font-bold text-white mb-4 font-display" data-i18n="quiz_system">Smart
+                    Quiz System</h1>
+                <p class="text-xl text-purple-100 mb-8 max-w-3xl mx-auto" data-i18n="quiz_desc">
+                    Test your knowledge with short quizzes, get instant feedback, and track your academic progress.
+                </p>
+            </div>
+        </div>
+    </section>
+
+    <!-- Quiz Selection -->
+    <section id="quiz-selection" class="py-16 -mt-4 relative z-10">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="text-center mb-12">
+                <h2 class="text-3xl font-bold text-gray-800 dark:text-white mb-4 font-display"
+                    data-i18n="choose_subject">Choose Your Subject</h2>
+                <p class="text-lg text-gray-600 dark:text-gray-300 max-w-2xl mx-auto" data-i18n="choose_subject_desc">
+                    Select a subject to start your quiz. Each quiz is designed to challenge your understanding and
+                    provide detailed explanations.
+                </p>
+            </div>
+
+            <div id="quiz-subjects" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+                <!-- Quiz subject cards will be populated by JavaScript -->
+            </div>
+        </div>
+    </section>
+
+    <!-- Quiz Interface -->
+    <section id="quiz-interface" class="py-16 hidden">
+        <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="quiz-container rounded-xl shadow-lg p-8">
+                <!-- Quiz Header -->
+                <div class="flex justify-between items-center mb-8">
+                    <div>
+                        <h2 id="quiz-subject-title" class="text-2xl font-bold text-gray-800 dark:text-white"></h2>
+                        <p id="quiz-progress-text" class="text-gray-600 dark:text-gray-400 mt-1">Question 1 of 10</p>
+                    </div>
+
+                    <!-- Timer -->
+                    <div class="flex items-center space-x-4">
+                        <div class="text-center">
+                            <svg class="timer-circle w-16 h-16">
+                                <circle class="timer-circle-bg" cx="32" cy="32" r="28"></circle>
+                                <circle id="timer-circle-fill" class="timer-circle-fill" cx="32" cy="32" r="28"
+                                    stroke-dasharray="175.929" stroke-dashoffset="0"></circle>
+                            </svg>
+                            <div class="text-sm font-medium text-gray-600 dark:text-gray-400 mt-1">
+                                <span id="timer-display">5:00</span>
+                            </div>
+                        </div>
+
+                        <!-- Progress Circle -->
+                        <div class="text-center">
+                            <svg class="progress-circle w-16 h-16">
+                                <circle class="progress-circle-bg" cx="32" cy="32" r="28"></circle>
+                                <circle id="progress-circle-fill" class="progress-circle-fill" cx="32" cy="32" r="28"
+                                    stroke-dasharray="175.929" stroke-dashoffset="175.929"></circle>
+                            </svg>
+                            <div class="text-sm font-medium text-gray-600 dark:text-gray-400 mt-1">
+                                <span id="progress-percentage">0%</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Question Section -->
+                <div class="mb-8">
+                    <h3 id="quiz-question" class="text-xl font-semibold text-gray-800 dark:text-white mb-6">
+                        <!-- Question will be populated by JavaScript -->
+                    </h3>
+
+                    <div id="quiz-options" class="space-y-3">
+                        <!-- Options will be populated by JavaScript -->
+                    </div>
+                </div>
+
+                <!-- Quiz Actions -->
+                <div class="flex justify-between items-center">
+                    <button id="prev-question"
+                        class="px-6 py-3 bg-gray-500 text-white rounded-lg hover:bg-gray-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed" data-i18n="previous">Previous</button>
+
+                    <div class="flex space-x-4">
+                        <button id="skip-question"
+                            class="px-6 py-3 bg-yellow-500 text-white rounded-lg hover:bg-yellow-600 transition-colors" data-i18n="skip_question">Skip Question</button>
+                        <button id="next-question"
+                            class="px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                            disabled data-i18n="next_question">Next Question</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Quiz Results -->
+    <section id="quiz-results" class="py-16 hidden">
+        <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="quiz-container rounded-xl shadow-lg p-8 text-center">
+                <div class="mb-8">
+                    <div
+                        class="w-24 h-24 mx-auto mb-6 bg-gradient-to-r from-green-400 to-blue-500 rounded-full flex items-center justify-center">
+                        <svg class="w-12 h-12 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                        </svg>
+                    </div>
+
+                    <h2 class="text-3xl font-bold text-gray-800 dark:text-white mb-4 font-display"
+                        data-i18n="quiz_complete">Quiz Complete!</h2>
+                    <p class="text-lg text-gray-600 dark:text-gray-300 mb-6" data-i18n="quiz_complete_msg">Great job!
+                        You've completed the quiz.</p>
+                </div>
+
+                <!-- Results Summary -->
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+                    <div
+                        class="bg-gradient-to-br from-blue-50 to-blue-100 dark:from-blue-900/30 dark:to-blue-800/30 rounded-lg p-6">
+                        <div class="text-3xl font-bold text-blue-600 dark:text-blue-400 mb-2" id="final-score">0%</div>
+                        <div class="text-gray-600 dark:text-gray-300 font-medium" data-i18n="final_score">Final Score
+                        </div>
+                    </div>
+
+                    <div class="bg-gradient-to-br from-green-50 to-green-100 rounded-lg p-6">
+                        <div class="text-3xl font-bold text-green-600 mb-2" id="correct-answers">0</div>
+                        <div class="text-gray-600 font-medium" data-i18n="correct_answers">Correct Answers</div>
+                    </div>
+
+                    <div class="bg-gradient-to-br from-purple-50 to-purple-100 rounded-lg p-6">
+                        <div class="text-3xl font-bold text-purple-600 mb-2" id="time-taken">0:00</div>
+                        <div class="text-gray-600 font-medium" data-i18n="time_taken">Time Taken</div>
+                    </div>
+                </div>
+
+                <!-- Performance Analysis -->
+                <div class="bg-gray-50 rounded-lg p-6 mb-8">
+                    <h3 class="text-lg font-semibold text-gray-800 mb-4" data-i18n="performance_analysis">Performance Analysis</h3>
+                    <div id="performance-chart" class="h-64"></div>
+                </div>
+
+                <div id="answer-review" class="hidden text-start space-y-4 mb-8"></div>
+
+                <!-- Action Buttons -->
+                <div class="flex flex-col sm:flex-row gap-4 justify-center">
+                    <button id="retake-quiz"
+                        class="px-8 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-medium" data-i18n="retake_quiz">Retake Quiz</button>
+                    <button id="review-answers"
+                        class="px-8 py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors font-medium" data-i18n="review_answers">Review Answers</button>
+                    <button id="try-another-quiz"
+                        class="px-8 py-3 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition-colors font-medium" data-i18n="try_another">Try Another Subject</button>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Quiz History -->
+    <section class="py-16 bg-white/50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="text-center mb-12">
+                <h2 class="text-3xl font-bold text-gray-800 mb-4 font-display" data-i18n="quiz_history">Your Quiz History</h2>
+                <p class="text-lg text-gray-600 max-w-2xl mx-auto">
+                    Track your progress over time and see how you're improving in different subjects.
+                </p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8" id="quiz-history"></div>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="bg-gray-900 text-white py-12">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="text-center">
+                <h3 class="text-2xl font-bold gradient-text font-display mb-4">UniMaster</h3>
+                <p class="text-gray-400 mb-8 max-w-2xl mx-auto">
+                    Empowering students and educators with cutting-edge technology for enhanced learning experiences.
+                </p>
+                <div class="border-t border-gray-800 pt-8">
+                    <p class="text-gray-500 text-sm">
+                        © 2026 UniMaster
+                    </p>
+                </div>
+            </div>
+        </div>
+    </footer>
+
+    <script src="js/utils.js"></script>
+    <script src="js/DataManager.js"></script>
+    <script src="js/LangManager.js"></script>
+    <script src="js/ThemeManager.js"></script>
+    <script src="js/AuthManager.js"></script>
+    <script src="js/app.js"></script>
+    <script src="js/quiz-questions.js"></script>
+    <script src="js/pages/quiz.js"></script>
+</body>
+
+</html>
