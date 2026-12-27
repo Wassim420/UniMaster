@@ -17,11 +17,13 @@ const {
     getCourseStats,
     courseValidation
 } = require('../controllers/courseController');
-const { 
-    requireTeacher, 
-    requireAdmin, 
-    requireCourseEnrollment, 
-    requireCourseInstructor 
+const {
+    requireTeacher,
+    requireAdmin,
+    requireStudent,
+    courseFromParams,
+    requireCourseManager,
+    requireCourseMember
 } = require('../middleware/authMiddleware');
 
 // Configure multer for file uploads
@@ -40,17 +42,15 @@ const storage = multer.diskStorage({
     }
 });
 
-const fileFilter = (req, file, cb) => {
-    // Allowed file types
-    const allowedTypes = /jpeg|jpg|png|gif|pdf|doc|docx|ppt|pptx|mp4|mov|avi|mp3|wav/;
-    const extname = allowedTypes.test(path.extname(file.originalname).toLowerCase());
-    const mimetype = allowedTypes.test(file.mimetype);
+const ALLOWED_EXTENSIONS = [
+    '.jpg', '.jpeg', '.png', '.gif', '.pdf', '.doc', '.docx', '.ppt', '.pptx', '.mp4', '.mov', '.avi', '.mp3', '.wav'
+];
 
-    if (mimetype && extname) {
-        return cb(null, true);
-    } else {
-        cb(new Error('Invalid file type'));
-    }
+const fileFilter = (req, file, cb) => {
+    if (ALLOWED_EXTENSIONS.includes(path.extname(file.originalname).toLowerCase())) return cb(null, true);
+    const error = new Error('Invalid file type');
+    error.statusCode = 400;
+    return cb(error);
 };
 
 const upload = multer({
@@ -64,27 +64,23 @@ const upload = multer({
 // Course routes
 router.get('/', getCourses);
 router.get('/my-courses', getMyCourses);
-router.get('/:id', getCourse);
-router.get('/:id/stats', getCourseStats);
+router.get('/:courseId', courseFromParams, getCourse);
+router.get('/:courseId/stats', courseFromParams, requireCourseManager, getCourseStats);
 
-// Course creation (teachers and admins only)
+// Course management
 router.post('/', requireTeacher, courseValidation, createCourse);
-router.put('/:id', requireCourseInstructor, courseValidation, updateCourse);
-router.delete('/:id', requireAdmin, deleteCourse);
+router.put('/:courseId', courseFromParams, requireCourseManager, courseValidation, updateCourse);
+router.delete('/:courseId', requireAdmin, courseFromParams, deleteCourse);
 
 // Enrollment routes
-router.post('/:id/enroll', enrollInCourse);
+router.post('/:courseId/enroll', requireStudent, courseFromParams, enrollInCourse);
 
 // Course materials routes
-router.get('/:courseId/materials', requireCourseEnrollment, getCourseMaterials);
-router.post('/:courseId/materials', 
-    requireCourseInstructor, 
-    upload.single('file'), 
-    uploadCourseMaterial
-);
+router.get('/:courseId/materials', courseFromParams, requireCourseMember, getCourseMaterials);
+router.post('/:courseId/materials', courseFromParams, requireCourseManager, upload.single('file'), uploadCourseMaterial);
 
 // Assignment routes
-router.get('/:courseId/assignments', requireCourseEnrollment, getCourseAssignments);
-router.post('/:courseId/assignments', requireCourseInstructor, createAssignment);
+router.get('/:courseId/assignments', courseFromParams, requireCourseMember, getCourseAssignments);
+router.post('/:courseId/assignments', courseFromParams, requireCourseManager, createAssignment);
 
 module.exports = router;

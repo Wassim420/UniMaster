@@ -1,4 +1,6 @@
 const express = require('express');
+const { requireTeacher } = require('../middleware/authMiddleware');
+
 const router = express.Router();
 const {
     chat,
@@ -20,7 +22,7 @@ router.post('/chat', chatValidation, chat);
 router.post('/summarize', summarizeValidation, summarize);
 router.post('/generate-quiz', generateQuizValidation, generateQuiz);
 router.post('/explain', explainValidation, explain);
-router.post('/grade-essay', gradeEssay);
+router.post('/grade-essay', requireTeacher, gradeEssay);
 router.post('/study-recommendations', getStudyRecommendations);
 
 // Chat history routes

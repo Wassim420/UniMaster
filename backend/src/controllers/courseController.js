@@ -1,62 +1,51 @@
 const { Course, Enrollment, CourseMaterial, Assignment } = require('../models');
 const { asyncHandler } = require('../middleware/errorMiddleware');
 const { body, validationResult } = require('express-validator');
-const path = require('path');
-const fs = require('fs');
+const { pick, readPage } = require('../utils');
+
+const COURSE_FIELDS = [
+    'course_code', 'title', 'description', 'credits', 'semester', 'year', 'department', 'difficulty_level'
+];
+
+// Students may see who teaches a course, not the rest of the account
+const publicName = (query) => query.select('id', 'first_name', 'last_name');
 
 // Validation rules
 const courseValidation = [
     body('course_code').trim().isLength({ min: 1, max: 20 }).withMessage('Course code is required'),
     body('title').trim().isLength({ min: 1, max: 255 }).withMessage('Course title is required'),
-    body('credits').isInt({ min: 1, max: 10 }).withMessage('Credits must be between 1 and 10'),
+    body('credits').isInt({ min: 1, max: 10 }).toInt().withMessage('Credits must be between 1 and 10'),
     body('semester').isIn(['Fall', 'Spring', 'Summer']).withMessage('Invalid semester'),
-    body('year').isInt({ min: 2020, max: 2050 }).withMessage('Invalid year'),
+    body('year').isInt({ min: 2020, max: 2050 }).toInt().withMessage('Invalid year'),
     body('department').optional().trim().isLength({ max: 100 }),
     body('difficulty_level').optional().isIn(['beginner', 'intermediate', 'advanced'])
 ];
 
 // Get all courses
 const getCourses = asyncHandler(async (req, res) => {
-    const { search, semester, year, department, difficulty_level, page = 1, limit = 20 } = req.query;
-    
-    let query = Course.query()
-        .where('is_active', true)
-        .withGraphFetched('instructor');
+    const { search } = req.query;
+    const { page, limit, offset } = readPage(req.query);
 
-    // Apply filters
+    const query = Course.query()
+        .where('is_active', true)
+        .where(pick(req.query, ['semester', 'year', 'department', 'difficulty_level']));
     if (search) {
-        query = query.where(function() {
-            this.where('title', 'ilike', `%${search}%`)
-                .orWhere('course_code', 'ilike', `%${search}%`)
-                .orWhere('description', 'ilike', `%${search}%`);
-        });
+        query.where((builder) => builder
+            .where('title', 'ilike', `%${search}%`)
+            .orWhere('course_code', 'ilike', `%${search}%`)
+            .orWhere('description', 'ilike', `%${search}%`));
     }
 
-    if (semester) query = query.where('semester', semester);
-    if (year) query = query.where('year', parseInt(year));
-    if (department) query = query.where('department', department);
-    if (difficulty_level) query = query.where('difficulty_level', difficulty_level);
-
-    // Pagination
-    const offset = (page - 1) * limit;
+    // Counted from the same query, so filters apply to the total too
+    const total = await query.resultSize();
     const courses = await query
+        .withGraphFetched('instructor(publicName)')
+        .modifiers({ publicName })
         .orderBy('created_at', 'desc')
-        .limit(parseInt(limit))
+        .limit(limit)
         .offset(offset);
 
-    const total = await Course.query()
-        .where('is_active', true)
-        .resultSize();
-
-    res.json({
-        courses,
-        pagination: {
-            page: parseInt(page),
-            limit: parseInt(limit),
-            total,
-            pages: Math.ceil(total / limit)
-        }
-    });
+    res.json({ courses, pagination: { page, limit, total, pages: Math.ceil(total / limit) } });
 });
 
 // Get user's courses
@@ -69,18 +58,13 @@ const getMyCourses = asyncHandler(async (req, res) => {
     });
 });
 
-// Get course by ID
+// Get course by ID. Only its managers see who is enrolled.
 const getCourse = asyncHandler(async (req, res) => {
-    const course = await Course.query()
-        .findById(req.params.id)
-        .withGraphFetched('[instructor, enrollments.students, quizzes, materials, assignments]');
-
-    if (!course) {
-        return res.status(404).json({
-            error: 'Not found',
-            message: 'Course not found'
-        });
-    }
+    const course = await req.course.$query()
+        .withGraphFetched(req.canManageCourse
+            ? '[instructor(publicName), enrollments.student, quizzes, materials, assignments]'
+            : 'instructor(publicName)')
+        .modifiers({ publicName });
 
     res.json({ course });
 });
@@ -91,12 +75,12 @@ const createCourse = asyncHandler(async (req, res) => {
     if (!errors.isEmpty()) {
         return res.status(400).json({
             error: 'Validation failed',
-            details: errors.array()
+            details: errors.array().map(({ path, msg }) => ({ field: path, message: msg }))
         });
     }
 
     const courseData = {
-        ...req.body,
+        ...pick(req.body, COURSE_FIELDS),
         instructor_id: req.user.role === 'teacher' ? req.user.id : req.body.instructor_id
     };
 
@@ -114,21 +98,11 @@ const updateCourse = asyncHandler(async (req, res) => {
     if (!errors.isEmpty()) {
         return res.status(400).json({
             error: 'Validation failed',
-            details: errors.array()
+            details: errors.array().map(({ path, msg }) => ({ field: path, message: msg }))
         });
     }
 
-    const course = await Course.query()
-        .findById(req.params.id)
-        .patch(req.body)
-        .returning('*');
-
-    if (!course) {
-        return res.status(404).json({
-            error: 'Not found',
-            message: 'Course not found'
-        });
-    }
+    const course = await req.course.$query().patchAndFetch(pick(req.body, COURSE_FIELDS));
 
     res.json({
         message: 'Course updated successfully',
@@ -138,17 +112,7 @@ const updateCourse = asyncHandler(async (req, res) => {
 
 // Delete course
 const deleteCourse = asyncHandler(async (req, res) => {
-    const course = await Course.query()
-        .findById(req.params.id)
-        .patch({ is_active: false })
-        .returning('*');
-
-    if (!course) {
-        return res.status(404).json({
-            error: 'Not found',
-            message: 'Course not found'
-        });
-    }
+    await req.course.$query().patch({ is_active: false });
 
     res.json({
         message: 'Course deleted successfully'
@@ -157,19 +121,10 @@ const deleteCourse = asyncHandler(async (req, res) => {
 
 // Enroll in course
 const enrollInCourse = asyncHandler(async (req, res) => {
-    const { courseId } = req.params;
-
-    // Check if course exists and is active
-    const course = await Course.query().findById(courseId);
-    if (!course || !course.is_active) {
-        return res.status(404).json({
-            error: 'Not found',
-            message: 'Course not found or inactive'
-        });
+    if (!req.course.is_active) {
+        return res.status(404).json({ error: 'Not found', message: 'Course not found' });
     }
-
-    // Enroll student
-    const enrollment = await Enrollment.enrollStudent(req.user.id, courseId);
+    const enrollment = await Enrollment.enrollStudent(req.user.id, req.course.id);
 
     res.json({
         message: 'Enrolled successfully',
@@ -181,7 +136,8 @@ const enrollInCourse = asyncHandler(async (req, res) => {
 const getCourseMaterials = asyncHandler(async (req, res) => {
     const materials = await CourseMaterial.query()
         .where('course_id', req.params.courseId)
-        .withGraphFetched('uploadedBy')
+        .withGraphFetched('uploadedBy(publicName)')
+        .modifiers({ publicName })
         .orderBy('created_at', 'desc');
 
     res.json({ materials });
@@ -228,6 +184,10 @@ const getCourseAssignments = asyncHandler(async (req, res) => {
 const createAssignment = asyncHandler(async (req, res) => {
     const { title, description, instructions, total_marks, due_date, allow_late_submission } = req.body;
 
+    if (!title || !due_date || Number.isNaN(Date.parse(due_date))) {
+        return res.status(400).json({ error: 'Validation failed', message: 'A title and a valid due date are required' });
+    }
+
     const assignment = await Assignment.query().insert({
         course_id: req.params.courseId,
         title,
@@ -247,7 +207,7 @@ const createAssignment = asyncHandler(async (req, res) => {
 
 // Get course statistics
 const getCourseStats = asyncHandler(async (req, res) => {
-    const stats = await Course.getCourseStats(req.params.id);
+    const stats = await Course.getCourseStats(req.course.id);
     
     if (!stats) {
         return res.status(404).json({

@@ -27,7 +27,7 @@ class Question extends Model {
                 marks: { type: 'integer', minimum: 0, default: 1 },
                 difficulty: { 
                     type: ['string', 'null'], 
-                    enum: ['easy', 'medium', 'hard'] 
+                    enum: ['easy', 'medium', 'hard', null] 
                 },
                 order_index: { type: ['integer', 'null'] }
             }
@@ -81,26 +81,21 @@ class Question extends Model {
     }
 
     // Validation methods
+    /** True or false, or null when a person has to grade the answer. */
     validateAnswer(answer) {
-        if (!answer) return false;
+        const given = String(answer ?? '').trim().toLowerCase();
+        const expected = this.correct_answer.trim().toLowerCase();
 
         switch (this.question_type) {
-            case 'multiple_choice':
-            case 'true_false':
-                return answer.toLowerCase() === this.correct_answer.toLowerCase();
-            
-            case 'short_answer':
-                // For short answer, check if the answer contains key terms
-                const keyTerms = this.correct_answer.toLowerCase().split(',').map(term => term.trim());
-                const userAnswer = answer.toLowerCase();
-                return keyTerms.some(term => userAnswer.includes(term));
-            
             case 'essay':
-                // Essay questions require manual grading, so return null
+            case 'matching':
                 return null;
-            
+            case 'short_answer':
+                // Correct when it contains one of the comma-separated key terms
+                return expected.split(',').map((term) => term.trim())
+                    .some((term) => term && given.includes(term));
             default:
-                return false;
+                return given !== '' && given === expected;
         }
     }
 
@@ -133,32 +128,6 @@ class Question extends Model {
             .where('quiz_id', quizId)
             .orderByRaw('RANDOM()')
             .limit(count);
-    }
-
-    // AI-generated question methods
-    static async generateFromContent(content, questionType = 'multiple_choice', count = 5) {
-        // This would integrate with AI service to generate questions
-        // For now, return mock generated questions
-        const mockQuestions = [];
-        
-        for (let i = 0; i < count; i++) {
-            mockQuestions.push({
-                question_type: questionType,
-                question_text: `Generated question ${i + 1} based on content: ${content.substring(0, 50)}...`,
-                options: {
-                    A: 'Option A',
-                    B: 'Option B', 
-                    C: 'Option C',
-                    D: 'Option D'
-                },
-                correct_answer: 'A',
-                explanation: 'This is a generated explanation for the question.',
-                marks: 1,
-                difficulty: 'medium'
-            });
-        }
-        
-        return mockQuestions;
     }
 }
 

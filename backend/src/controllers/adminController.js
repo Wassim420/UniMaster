@@ -1,5 +1,10 @@
 const { User, Course, Quiz, QuizAttempt } = require('../models');
 const { asyncHandler } = require('../middleware/errorMiddleware');
+const { hashPassword } = require('../config/auth');
+const { db } = require('../config/database');
+const { pick, readPage } = require('../utils');
+
+const USER_FIELDS = ['first_name', 'last_name', 'email', 'role', 'student_id', 'major', 'year_level', 'gpa', 'is_active'];
 
 // Get system analytics
 const getSystemAnalytics = asyncHandler(async (req, res) => {
@@ -77,66 +82,28 @@ const getSystemAnalytics = asyncHandler(async (req, res) => {
 
 // Get all users
 const getAllUsers = asyncHandler(async (req, res) => {
-    const { page = 1, limit = 20, search, role, is_active } = req.query;
-    const offset = (page - 1) * limit;
+    const { search, role, is_active } = req.query;
+    const { page, limit, offset } = readPage(req.query);
 
-    let query = User.query()
-        .select('id', 'first_name', 'last_name', 'email', 'role', 'student_id', 'major', 'gpa', 'is_active', 'created_at')
-        .orderBy('created_at', 'desc');
-
-    // Apply filters
+    const query = User.query();
     if (search) {
-        query = query.where(function() {
-            this.where('first_name', 'ilike', `%${search}%`)
-                .orWhere('last_name', 'ilike', `%${search}%`)
-                .orWhere('email', 'ilike', `%${search}%`)
-                .orWhere('student_id', 'ilike', `%${search}%`);
-        });
+        query.where((builder) => ['first_name', 'last_name', 'email', 'student_id']
+            .forEach((column) => builder.orWhere(column, 'ilike', `%${search}%`)));
     }
+    if (role) query.where('role', role);
+    if (is_active !== undefined) query.where('is_active', is_active === 'true');
 
-    if (role) {
-        query = query.where('role', role);
-    }
+    const total = await query.resultSize();
+    const users = await query.orderBy('created_at', 'desc').limit(limit).offset(offset);
 
-    if (is_active !== undefined) {
-        query = query.where('is_active', is_active === 'true');
-    }
-
-    const users = await query
-        .limit(parseInt(limit))
-        .offset(offset);
-
-    const total = await User.query()
-        .modify(query => {
-            if (search) {
-                query.where(function() {
-                    this.where('first_name', 'ilike', `%${search}%`)
-                        .orWhere('last_name', 'ilike', `%${search}%`)
-                        .orWhere('email', 'ilike', `%${search}%`)
-                        .orWhere('student_id', 'ilike', `%${search}%`);
-                });
-            }
-            if (role) query.where('role', role);
-            if (is_active !== undefined) query.where('is_active', is_active === 'true');
-        })
-        .resultSize();
-
-    res.json({
-        users,
-        pagination: {
-            page: parseInt(page),
-            limit: parseInt(limit),
-            total,
-            pages: Math.ceil(total / limit)
-        }
-    });
+    res.json({ users, pagination: { page, limit, total, pages: Math.ceil(total / limit) } });
 });
 
 // Get user by ID
 const getUser = asyncHandler(async (req, res) => {
     const user = await User.query()
         .findById(req.params.id)
-        .withGraphFetched('[enrollments.courses, quizAttempts, achievements.achievement]');
+        .withGraphFetched('[enrollments.course, quizAttempts, achievements.achievement]');
 
     if (!user) {
         return res.status(404).json({
@@ -171,117 +138,46 @@ const getUser = asyncHandler(async (req, res) => {
     res.json({ user: userResponse });
 });
 
+// An administrator must not lock themselves out
+const isSelf = (req, res) => {
+    if (req.params.id !== req.user.id) return false;
+    res.status(400).json({ error: 'Bad request', message: 'You cannot change your own role or status' });
+    return true;
+};
+
 // Update user
 const updateUser = asyncHandler(async (req, res) => {
-    const { first_name, last_name, email, role, major, year_level, gpa, is_active } = req.body;
+    const changes = pick(req.body, USER_FIELDS);
+    if (('role' in changes || 'is_active' in changes) && isSelf(req, res)) return;
 
-    const updateData = {};
-    if (first_name !== undefined) updateData.first_name = first_name;
-    if (last_name !== undefined) updateData.last_name = last_name;
-    if (email !== undefined) updateData.email = email;
-    if (role !== undefined) updateData.role = role;
-    if (major !== undefined) updateData.major = major;
-    if (year_level !== undefined) updateData.year_level = year_level;
-    if (gpa !== undefined) updateData.gpa = gpa;
-    if (is_active !== undefined) updateData.is_active = is_active;
-
-    const user = await User.query()
-        .findById(req.params.id)
-        .patch(updateData)
-        .returning('*');
-
+    const user = await User.query().patchAndFetchById(req.params.id, changes);
     if (!user) {
-        return res.status(404).json({
-            error: 'Not found',
-            message: 'User not found'
-        });
+        res.status(404).json({ error: 'Not found', message: 'User not found' });
+        return;
     }
-
-    res.json({
-        message: 'User updated successfully',
-        user
-    });
+    res.json({ message: 'User updated successfully', user });
 });
 
-// Delete user
+// Deactivate user
 const deleteUser = asyncHandler(async (req, res) => {
-    const user = await User.query()
-        .findById(req.params.id)
-        .patch({ is_active: false })
-        .returning('*');
-
-    if (!user) {
-        return res.status(404).json({
-            error: 'Not found',
-            message: 'User not found'
-        });
+    if (isSelf(req, res)) return;
+    const updated = await User.query().findById(req.params.id).patch({ is_active: false });
+    if (!updated) {
+        res.status(404).json({ error: 'Not found', message: 'User not found' });
+        return;
     }
-
-    res.json({
-        message: 'User deactivated successfully'
-    });
-});
-
-// Get system logs (placeholder - would integrate with logging service)
-const getSystemLogs = asyncHandler(async (req, res) => {
-    const { level, start_date, end_date, page = 1, limit = 50 } = req.query;
-    const offset = (page - 1) * limit;
-
-    // This would typically query a logging database or service
-    // For now, return mock data
-    const mockLogs = [
-        {
-            id: '1',
-            timestamp: new Date().toISOString(),
-            level: 'info',
-            message: 'User login successful',
-            user_id: 'user123',
-            ip_address: '192.168.1.1',
-            user_agent: 'Mozilla/5.0...'
-        },
-        {
-            id: '2',
-            timestamp: new Date(Date.now() - 300000).toISOString(),
-            level: 'error',
-            message: 'Database connection timeout',
-            user_id: null,
-            ip_address: null,
-            user_agent: null
-        }
-    ];
-
-    res.json({
-        logs: mockLogs,
-        pagination: {
-            page: parseInt(page),
-            limit: parseInt(limit),
-            total: mockLogs.length,
-            pages: 1
-        }
-    });
+    res.json({ message: 'User deactivated successfully' });
 });
 
 // Get system health status
 const getSystemHealth = asyncHandler(async (req, res) => {
-    const healthStatus = {
+    const database = await db.raw('SELECT 1').then(() => 'connected', () => 'unavailable');
+    res.json({
         timestamp: new Date().toISOString(),
-        status: 'healthy',
-        services: {
-            database: 'connected',
-            redis: 'connected',
-            email_service: 'connected',
-            ai_service: 'connected'
-        },
-        metrics: {
-            active_users: await User.query().where('is_active', true).resultSize(),
-            active_courses: await Course.query().where('is_active', true).resultSize(),
-            system_uptime: process.uptime(),
-            memory_usage: process.memoryUsage(),
-            cpu_usage: process.cpuUsage()
-        }
-    };
-
-    res.json(healthStatus);
+        status: database === 'connected' ? 'healthy' : 'degraded',
+        services: { database, ai: process.env.OPENAI_API_KEY ? 'configured' : 'not configured' },
+        metrics: { system_uptime: process.uptime(), memory_usage: process.memoryUsage() }
+    });
 });
 
 // Bulk operations
@@ -296,7 +192,7 @@ const bulkDeleteUsers = asyncHandler(async (req, res) => {
     }
 
     const result = await User.query()
-        .whereIn('id', user_ids)
+        .whereIn('id', user_ids.filter((id) => id !== req.user.id))
         .patch({ is_active: false });
 
     res.json({
@@ -315,8 +211,20 @@ const bulkCreateUsers = asyncHandler(async (req, res) => {
         });
     }
 
-    // This would include validation and password hashing
-    const createdUsers = await User.query().insert(users);
+    if (users.some((user) => typeof user?.password !== 'string' || user.password.length < 8)) {
+        return res.status(400).json({
+            error: 'Bad request',
+            message: 'Every user needs a password of at least 8 characters'
+        });
+    }
+
+    const records = await Promise.all(users.map(async (user) => ({
+        ...pick(user, USER_FIELDS),
+        email: String(user.email).trim().toLowerCase(),
+        password_hash: await hashPassword(user.password)
+    })));
+    // All or nothing, so a bad row does not leave half the list created
+    const createdUsers = await User.transaction((trx) => User.query(trx).insert(records));
 
     res.status(201).json({
         message: `${createdUsers.length} users created successfully`,
@@ -330,7 +238,6 @@ module.exports = {
     getUser,
     updateUser,
     deleteUser,
-    getSystemLogs,
     getSystemHealth,
     bulkDeleteUsers,
     bulkCreateUsers

@@ -1,19 +1,28 @@
 const express = require('express');
+const { User, Notification } = require('../models');
+const { asyncHandler } = require('../middleware/errorMiddleware');
+
 const router = express.Router();
 
-// For now, user routes are handled by auth controller
-// This file can be extended with additional user-specific endpoints
+router.get('/dashboard', asyncHandler(async (req, res) => {
+    res.json({ dashboard: await User.getDashboardStats(req.user.id) });
+}));
 
-router.get('/dashboard', (req, res) => {
-    res.json({ message: 'User dashboard endpoint - to be implemented' });
-});
+router.get('/notifications', asyncHandler(async (req, res) => {
+    const notifications = await Notification.query()
+        .where('user_id', req.user.id)
+        .orderBy('created_at', 'desc')
+        .limit(50);
+    res.json({ notifications, unread: await Notification.getUnreadCount(req.user.id) });
+}));
 
-router.get('/notifications', (req, res) => {
-    res.json({ message: 'User notifications endpoint - to be implemented' });
-});
-
-router.put('/notifications/:id/read', (req, res) => {
-    res.json({ message: 'Mark notification as read endpoint - to be implemented' });
-});
+router.put('/notifications/:id/read', asyncHandler(async (req, res) => {
+    const updated = await Notification.markAsRead(req.params.id, req.user.id);
+    if (!updated) {
+        res.status(404).json({ error: 'Not found', message: 'Notification not found' });
+        return;
+    }
+    res.json({ message: 'Notification marked as read' });
+}));
 
 module.exports = router;

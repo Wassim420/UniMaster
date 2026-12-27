@@ -25,7 +25,7 @@ class Quiz extends Model {
                 passing_marks: { type: 'integer', minimum: 0, default: 0 },
                 difficulty_level: { 
                     type: ['string', 'null'], 
-                    enum: ['easy', 'medium', 'hard'] 
+                    enum: ['easy', 'medium', 'hard', null] 
                 },
                 quiz_type: { 
                     type: 'string', 
@@ -84,7 +84,7 @@ class Quiz extends Model {
 
     // Virtual properties
     get isTimed() {
-        return this.time_limit !== null;
+        return Boolean(this.time_limit);
     }
 
     get isGraded() {
@@ -117,8 +117,11 @@ class Quiz extends Model {
         return this.query().where('course_id', courseId);
     }
 
+    /** Open quizzes in the student's courses. Questions are left out: they appear once started. */
     static async getAvailableQuizzes(userId, courseId = null) {
+        const Enrollment = require('./Enrollment');
         let query = this.query()
+            .whereIn('course_id', Enrollment.query().select('course_id').where({ student_id: userId, status: 'active' }))
             .where('is_published', true)
             .where(function() {
                 this.whereNull('scheduled_date')
@@ -134,10 +137,7 @@ class Quiz extends Model {
         }
 
         return query
-            .withGraphFetched('[course, questions]')
-            .modifyGraph('questions', builder => {
-                builder.orderBy('order_index');
-            });
+            .withGraphFetched('course');
     }
 
     static async getQuizStats(quizId) {
@@ -184,12 +184,9 @@ class Quiz extends Model {
     }
 
     static async hasUserAttempted(quizId, userId) {
-        const attempt = await this.query()
-            .join('quiz_attempts', 'quizzes.id', 'quiz_attempts.quiz_id')
-            .where('quizzes.id', quizId)
-            .where('quiz_attempts.student_id', userId)
-            .where('quiz_attempts.is_completed', true)
-            .first();
+        const QuizAttempt = require('./QuizAttempt');
+        const attempt = await QuizAttempt.query()
+            .findOne({ quiz_id: quizId, student_id: userId, is_completed: true });
 
         return !!attempt;
     }

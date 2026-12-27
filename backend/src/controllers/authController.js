@@ -2,6 +2,7 @@ const { User } = require('../models');
 const { 
     generateToken, 
     generateRefreshToken, 
+    verifyRefreshToken,
     hashPassword, 
     comparePassword,
     createTokenPayload,
@@ -9,6 +10,7 @@ const {
 } = require('../config/auth');
 const { asyncHandler } = require('../middleware/errorMiddleware');
 const { body, validationResult } = require('express-validator');
+const { pick } = require('../utils');
 
 // Validation rules
 const registerValidation = [
@@ -16,8 +18,7 @@ const registerValidation = [
     body('password').isLength({ min: 8 }).withMessage('Password must be at least 8 characters'),
     body('first_name').trim().isLength({ min: 1 }).withMessage('First name is required'),
     body('last_name').trim().isLength({ min: 1 }).withMessage('Last name is required'),
-    body('student_id').optional().trim().isLength({ min: 1 }),
-    body('role').optional().isIn(['student', 'teacher'])
+    body('student_id').optional().trim().isLength({ min: 1 })
 ];
 
 const loginValidation = [
@@ -31,11 +32,11 @@ const register = asyncHandler(async (req, res) => {
     if (!errors.isEmpty()) {
         return res.status(400).json({
             error: 'Validation failed',
-            details: errors.array()
+            details: errors.array().map(({ path, msg }) => ({ field: path, message: msg }))
         });
     }
 
-    const { email, password, first_name, last_name, student_id, role = 'student' } = req.body;
+    const { email, password, first_name, last_name, student_id } = req.body;
 
     // Check if user already exists
     const existingUser = await User.findByEmail(email);
@@ -67,7 +68,7 @@ const register = asyncHandler(async (req, res) => {
         first_name,
         last_name,
         student_id,
-        role
+        role: 'student' // teachers and admins are created by an admin
     });
 
     // Generate tokens
@@ -103,7 +104,7 @@ const login = asyncHandler(async (req, res) => {
     if (!errors.isEmpty()) {
         return res.status(400).json({
             error: 'Validation failed',
-            details: errors.array()
+            details: errors.array().map(({ path, msg }) => ({ field: path, message: msg }))
         });
     }
 
@@ -185,7 +186,7 @@ const refreshToken = asyncHandler(async (req, res) => {
         const decoded = verifyRefreshToken(refreshToken);
         const user = await User.query().findById(decoded.id);
 
-        if (!user || !user.is_active) {
+        if (!user || !user.is_active || user.token_version !== decoded.tokenVersion) {
             return res.status(401).json({
                 error: 'Token refresh failed',
                 message: 'Invalid refresh token'
@@ -228,7 +229,7 @@ const logout = asyncHandler(async (req, res) => {
 const getProfile = asyncHandler(async (req, res) => {
     const user = await User.query()
         .findById(req.user.id)
-        .withGraphFetched('[enrollments.courses, achievements]');
+        .withGraphFetched('[enrollments.course, achievements.achievement]');
 
     if (!user) {
         return res.status(404).json({
@@ -267,26 +268,10 @@ const getProfile = asyncHandler(async (req, res) => {
 
 // Update user profile
 const updateProfile = asyncHandler(async (req, res) => {
-    const { first_name, last_name, major, year_level, profile_picture } = req.body;
-
-    const updateData = {};
-    if (first_name !== undefined) updateData.first_name = first_name;
-    if (last_name !== undefined) updateData.last_name = last_name;
-    if (major !== undefined) updateData.major = major;
-    if (year_level !== undefined) updateData.year_level = year_level;
-    if (profile_picture !== undefined) updateData.profile_picture = profile_picture;
-
-    const user = await User.query()
-        .findById(req.user.id)
-        .patch(updateData)
-        .returning('*');
-
-    if (!user) {
-        return res.status(404).json({
-            error: 'Not found',
-            message: 'User not found'
-        });
-    }
+    const user = await User.query().patchAndFetchById(
+        req.user.id,
+        pick(req.body, ['first_name', 'last_name', 'major', 'year_level', 'profile_picture'])
+    );
 
     const userResponse = {
         id: user.id,
@@ -319,7 +304,7 @@ const changePassword = asyncHandler(async (req, res) => {
         });
     }
 
-    if (newPassword.length < 8) {
+    if (String(newPassword).length < 8) {
         return res.status(400).json({
             error: 'Bad request',
             message: 'New password must be at least 8 characters'
@@ -343,10 +328,14 @@ const changePassword = asyncHandler(async (req, res) => {
     // Update password
     await User.query()
         .findById(req.user.id)
-        .patch({ password_hash: newPasswordHash });
+        .patch({ password_hash: newPasswordHash, token_version: user.token_version + 1 });
 
+    // The new version signs out every other session, so issue fresh tokens here
+    const updated = await User.query().findById(user.id);
     res.json({
-        message: 'Password changed successfully'
+        message: 'Password changed successfully',
+        token: generateToken(createTokenPayload(updated)),
+        refreshToken: generateRefreshToken(createRefreshTokenPayload(updated))
     });
 });
 

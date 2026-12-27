@@ -110,6 +110,12 @@ class User extends Model {
         };
     }
 
+    // Never send credentials to clients, including through related records
+    $formatJson(json) {
+        const { password_hash, token_version, ...safe } = super.$formatJson(json);
+        return safe;
+    }
+
     // Virtual properties
     get fullName() {
         return `${this.first_name} ${this.last_name}`;
@@ -149,15 +155,18 @@ class User extends Model {
     static async getDashboardStats(userId) {
         const user = await this.query()
             .findById(userId)
-            .withGraphFetched('[enrollments.courses, quizAttempts, achievements]');
+            .modifiers({ completed: (query) => query.where('is_completed', true) })
+            .withGraphFetched('[enrollments, quizAttempts(completed), achievements]');
 
         if (!user) return null;
+
+        const scores = user.quizAttempts.map((attempt) => attempt.percentage);
 
         return {
             totalCourses: user.enrollments?.length || 0,
             completedCourses: user.enrollments?.filter(e => e.status === 'completed').length || 0,
-            totalQuizzes: user.quizAttempts?.length || 0,
-            averageScore: user.quizAttempts?.reduce((acc, attempt) => acc + attempt.percentage, 0) / (user.quizAttempts?.length || 1) || 0,
+            totalQuizzes: scores.length,
+            averageScore: scores.length ? scores.reduce((sum, score) => sum + score, 0) / scores.length : 0,
             achievements: user.achievements?.length || 0,
             studyStreak: user.study_streak || 0,
             currentGPA: user.gpa || 0,
@@ -165,32 +174,23 @@ class User extends Model {
         };
     }
 
+    /** Count consecutive days with a completed quiz. Call before saving today's attempt. */
     static async updateStudyStreak(userId) {
-        const today = new Date().toDateString();
-        const lastStudyDate = await this.getLastStudyDate(userId);
-        
-        if (lastStudyDate !== today) {
-            const yesterday = new Date();
-            yesterday.setDate(yesterday.getDate() - 1);
-            
-            if (lastStudyDate === yesterday.toDateString()) {
-                // Continue streak
-                await this.query()
-                    .findById(userId)
-                    .patch({ study_streak: this.raw('study_streak + 1') });
-            } else {
-                // Reset streak
-                await this.query()
-                    .findById(userId)
-                    .patch({ study_streak: 1 });
-            }
-        }
-    }
+        const QuizAttempt = require('./QuizAttempt');
+        const last = await QuizAttempt.query()
+            .where({ student_id: userId, is_completed: true })
+            .orderBy('end_time', 'desc')
+            .first();
+        const today = new Date();
+        const yesterday = new Date();
+        yesterday.setDate(yesterday.getDate() - 1);
+        const lastDay = last && new Date(last.end_time).toDateString();
 
-    static async getLastStudyDate(userId) {
-        // This would typically query a study sessions table
-        // For now, return today's date as a placeholder
-        return new Date().toDateString();
+        if (lastDay === today.toDateString()) return;
+        const continues = lastDay === yesterday.toDateString();
+        await this.query().findById(userId).patch({
+            study_streak: continues ? this.raw('study_streak + 1') : 1
+        });
     }
 }
 

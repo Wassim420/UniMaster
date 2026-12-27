@@ -1,14 +1,24 @@
-const { Quiz, Question, QuizAttempt } = require('../models');
+const { Quiz, Question, QuizAttempt, User } = require('../models');
 const { asyncHandler } = require('../middleware/errorMiddleware');
 const { body, validationResult } = require('express-validator');
+const { pick, readPage } = require('../utils');
+
+const QUIZ_FIELDS = [
+    'title', 'description', 'instructions', 'time_limit', 'total_questions', 'total_marks', 'passing_marks',
+    'difficulty_level', 'quiz_type', 'is_published', 'scheduled_date', 'due_date'
+];
+const QUESTION_FIELDS = [
+    'question_type', 'question_text', 'options', 'correct_answer', 'explanation', 'marks', 'difficulty', 'order_index'
+];
+
+const withoutAnswers = ({ correct_answer, explanation, ...question }) => question;
 
 // Validation rules
 const quizValidation = [
-    body('course_id').isUUID().withMessage('Valid course ID is required'),
     body('title').trim().isLength({ min: 1, max: 255 }).withMessage('Quiz title is required'),
-    body('total_questions').isInt({ min: 1 }).withMessage('Total questions must be a positive integer'),
-    body('total_marks').isInt({ min: 1 }).withMessage('Total marks must be a positive integer'),
-    body('time_limit').optional().isInt({ min: 1, max: 480 }).withMessage('Time limit must be between 1 and 480 minutes'),
+    body('total_questions').isInt({ min: 1 }).toInt().withMessage('Total questions must be a positive integer'),
+    body('total_marks').isInt({ min: 1 }).toInt().withMessage('Total marks must be a positive integer'),
+    body('time_limit').optional().isInt({ min: 1, max: 480 }).toInt().withMessage('Time limit must be between 1 and 480 minutes'),
     body('quiz_type').isIn(['practice', 'graded', 'timed']).withMessage('Invalid quiz type'),
     body('difficulty_level').optional().isIn(['easy', 'medium', 'hard']).withMessage('Invalid difficulty level')
 ];
@@ -17,7 +27,7 @@ const questionValidation = [
     body('question_type').isIn(['multiple_choice', 'true_false', 'short_answer', 'essay', 'matching', 'fill_blank']),
     body('question_text').trim().isLength({ min: 1 }).withMessage('Question text is required'),
     body('correct_answer').trim().isLength({ min: 1 }).withMessage('Correct answer is required'),
-    body('marks').optional().isInt({ min: 1 }).withMessage('Marks must be a positive integer')
+    body('marks').optional().isInt({ min: 1 }).toInt().withMessage('Marks must be a positive integer')
 ];
 
 // Get available quizzes
@@ -28,34 +38,22 @@ const getAvailableQuizzes = asyncHandler(async (req, res) => {
     res.json({ quizzes });
 });
 
-// Get quiz by ID
+// Get quiz by ID. Answers are shown to its managers, and to students who can no longer retake it.
 const getQuiz = asyncHandler(async (req, res) => {
-    const quiz = await Quiz.query()
-        .findById(req.params.id)
-        .withGraphFetched('[course, questions, attempts]');
-
-    if (!quiz) {
-        return res.status(404).json({
-            error: 'Not found',
-            message: 'Quiz not found'
-        });
+    const questions = (await Question.findByQuiz(req.quiz.id)).map((q) => q.toJSON());
+    if (req.canManageCourse) {
+        return res.json({ quiz: { ...req.quiz.toJSON(), questions }, canAttempt: false, reason: null });
+    }
+    if (!req.quiz.is_published) {
+        return res.status(404).json({ error: 'Not found', message: 'Quiz not found' });
     }
 
-    // Check if user can access this quiz
-    const { canAttempt, reason } = await Quiz.canUserAttempt(quiz.id, req.user.id);
-    
-    // Remove correct answers if user hasn't attempted yet
-    if (!await Quiz.hasUserAttempted(quiz.id, req.user.id)) {
-        quiz.questions = quiz.questions.map(q => {
-            const { correct_answer, ...questionWithoutAnswer } = q;
-            return questionWithoutAnswer;
-        });
-    }
-
-    res.json({
-        quiz,
+    const { canAttempt, reason } = await Quiz.canUserAttempt(req.quiz.id, req.user.id);
+    const finished = !canAttempt && await Quiz.hasUserAttempted(req.quiz.id, req.user.id);
+    return res.json({
+        quiz: { ...req.quiz.toJSON(), questions: finished ? questions : questions.map(withoutAnswers) },
         canAttempt,
-        reason: reason || null
+        reason
     });
 });
 
@@ -65,12 +63,13 @@ const createQuiz = asyncHandler(async (req, res) => {
     if (!errors.isEmpty()) {
         return res.status(400).json({
             error: 'Validation failed',
-            details: errors.array()
+            details: errors.array().map(({ path, msg }) => ({ field: path, message: msg }))
         });
     }
 
     const quiz = await Quiz.query().insert({
-        ...req.body,
+        ...pick(req.body, QUIZ_FIELDS),
+        course_id: req.course.id,
         created_by: req.user.id
     });
 
@@ -86,21 +85,11 @@ const updateQuiz = asyncHandler(async (req, res) => {
     if (!errors.isEmpty()) {
         return res.status(400).json({
             error: 'Validation failed',
-            details: errors.array()
+            details: errors.array().map(({ path, msg }) => ({ field: path, message: msg }))
         });
     }
 
-    const quiz = await Quiz.query()
-        .findById(req.params.id)
-        .patch(req.body)
-        .returning('*');
-
-    if (!quiz) {
-        return res.status(404).json({
-            error: 'Not found',
-            message: 'Quiz not found'
-        });
-    }
+    const quiz = await req.quiz.$query().patchAndFetch(pick(req.body, QUIZ_FIELDS));
 
     res.json({
         message: 'Quiz updated successfully',
@@ -110,7 +99,7 @@ const updateQuiz = asyncHandler(async (req, res) => {
 
 // Delete quiz
 const deleteQuiz = asyncHandler(async (req, res) => {
-    await Quiz.query().deleteById(req.params.id);
+    await req.quiz.$query().delete();
     
     res.json({
         message: 'Quiz deleted successfully'
@@ -119,30 +108,16 @@ const deleteQuiz = asyncHandler(async (req, res) => {
 
 // Start quiz attempt
 const startQuizAttempt = asyncHandler(async (req, res) => {
-    const { quizId } = req.params;
-    
-    // Check if quiz exists and is available
-    const quiz = await Quiz.query().findById(quizId);
-    if (!quiz || !quiz.isAvailable) {
-        return res.status(404).json({
-            error: 'Not found',
-            message: 'Quiz not found or not available'
-        });
-    }
-
-    // Check if user can attempt
-    const { canAttempt, reason } = await Quiz.canUserAttempt(quizId, req.user.id);
+    const { quiz } = req;
+    const { canAttempt, reason } = await Quiz.canUserAttempt(quiz.id, req.user.id);
     if (!canAttempt) {
-        return res.status(403).json({
-            error: 'Access denied',
-            message: reason || 'You cannot attempt this quiz'
-        });
+        return res.status(403).json({ error: 'Access denied', message: reason });
     }
 
     // Check for existing incomplete attempt
     const existingAttempt = await QuizAttempt.query()
         .where('student_id', req.user.id)
-        .where('quiz_id', quizId)
+        .where('quiz_id', quiz.id)
         .where('is_completed', false)
         .first();
 
@@ -155,9 +130,9 @@ const startQuizAttempt = asyncHandler(async (req, res) => {
     }
 
     // Create new attempt
-    const attempt = await QuizAttempt.startQuizAttempt(
+    const attempt = await QuizAttempt.startAttempt(
         req.user.id,
-        quizId,
+        quiz.id,
         req.ip,
         req.get('User-Agent')
     );
@@ -174,6 +149,9 @@ const startQuizAttempt = asyncHandler(async (req, res) => {
 const submitQuizAnswers = asyncHandler(async (req, res) => {
     const { attemptId } = req.params;
     const { answers } = req.body;
+    if (!answers || typeof answers !== 'object' || Array.isArray(answers)) {
+        return res.status(400).json({ error: 'Bad request', message: 'Answers must be an object keyed by question id' });
+    }
 
     // Get the attempt
     const attempt = await QuizAttempt.query().findById(attemptId);
@@ -196,13 +174,18 @@ const submitQuizAnswers = asyncHandler(async (req, res) => {
         .findById(attempt.quiz_id)
         .withGraphFetched('questions');
 
+    // Late answers do not count. Thirty seconds are allowed for a slow connection.
+    const elapsed = (Date.now() - new Date(attempt.start_time)) / 1000;
+    const timedOut = Boolean(quiz.time_limit) && elapsed > quiz.time_limit * 60 + 30;
+    const accepted = timedOut ? {} : answers;
+
     // Calculate score
     let totalScore = 0;
     let totalMarks = 0;
     const results = [];
 
     for (const question of quiz.questions) {
-        const userAnswer = answers[question.id];
+        const userAnswer = accepted[question.id];
         const isCorrect = question.validateAnswer(userAnswer);
         
         totalMarks += question.marks;
@@ -222,16 +205,8 @@ const submitQuizAnswers = asyncHandler(async (req, res) => {
 
     const percentage = totalMarks > 0 ? (totalScore / totalMarks) * 100 : 0;
 
-    // Complete the attempt
-    const completedAttempt = await QuizAttempt.completeAttempt(
-        attemptId,
-        answers,
-        totalScore,
-        percentage
-    );
-
-    // Update user's study streak
     await User.updateStudyStreak(req.user.id);
+    const completedAttempt = await attempt.complete(accepted, totalScore, Math.round(percentage * 100) / 100);
 
     res.json({
         message: 'Quiz submitted successfully',
@@ -239,6 +214,9 @@ const submitQuizAnswers = asyncHandler(async (req, res) => {
             score: totalScore,
             total_marks: totalMarks,
             percentage: Math.round(percentage * 100) / 100,
+            timed_out: timedOut,
+            // Essays and matching questions score 0 until a teacher grades them
+            needs_grading: results.some((r) => r.is_correct === null),
             questions: results
         },
         attempt_id: completedAttempt.id
@@ -251,8 +229,8 @@ const getQuizResults = asyncHandler(async (req, res) => {
     
     const attempt = await QuizAttempt.query()
         .findById(attemptId)
-        .where('student_id', req.user.id)
-        .withGraphFetched('[quiz.course, quiz.questions]');
+        .where({ student_id: req.user.id, is_completed: true })
+        .withGraphFetched('quiz.[course, questions]');
 
     if (!attempt) {
         return res.status(404).json({
@@ -274,7 +252,7 @@ const getQuizResults = asyncHandler(async (req, res) => {
 
 // Get quiz statistics
 const getQuizStats = asyncHandler(async (req, res) => {
-    const stats = await Quiz.getQuizStats(req.params.id);
+    const stats = await Quiz.getQuizStats(req.quiz.id);
     
     if (!stats) {
         return res.status(404).json({
@@ -288,24 +266,23 @@ const getQuizStats = asyncHandler(async (req, res) => {
 
 // Get user quiz history
 const getQuizHistory = asyncHandler(async (req, res) => {
-    const { page = 1, limit = 10 } = req.query;
-    const offset = (page - 1) * limit;
+    const { page, limit, offset } = readPage(req.query, 10);
     
     const history = await QuizAttempt.getUserQuizHistory(req.user.id, limit, offset);
     
     res.json({
         history,
         pagination: {
-            page: parseInt(page),
-            limit: parseInt(limit)
+            page,
+            limit
         }
     });
 });
 
 // Get quiz leaderboard
 const getQuizLeaderboard = asyncHandler(async (req, res) => {
-    const { limit = 10 } = req.query;
-    const leaderboard = await QuizAttempt.getQuizLeaderboard(req.params.id, limit);
+    const { limit } = readPage(req.query, 10);
+    const leaderboard = await QuizAttempt.getQuizLeaderboard(req.quiz.id, limit);
     
     res.json({ leaderboard });
 });
@@ -316,13 +293,13 @@ const addQuestion = asyncHandler(async (req, res) => {
     if (!errors.isEmpty()) {
         return res.status(400).json({
             error: 'Validation failed',
-            details: errors.array()
+            details: errors.array().map(({ path, msg }) => ({ field: path, message: msg }))
         });
     }
 
     const question = await Question.query().insert({
-        ...req.body,
-        quiz_id: req.params.quizId
+        ...pick(req.body, QUESTION_FIELDS),
+        quiz_id: req.quiz.id
     });
 
     res.status(201).json({

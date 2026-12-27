@@ -1,5 +1,6 @@
 const { verifyToken } = require('../config/auth');
-const { User } = require('../models');
+const { User, Course, Quiz, Enrollment } = require('../models');
+const { asyncHandler } = require('./errorMiddleware');
 
 // Authenticate user based on JWT token
 const authenticate = async (req, res, next) => {
@@ -16,7 +17,8 @@ const authenticate = async (req, res, next) => {
         const decoded = verifyToken(token);
         const user = await User.query().findById(decoded.id);
 
-        if (!user || !user.is_active) {
+        // A new token version (after a password change) ends older sessions
+        if (!user || !user.is_active || user.token_version !== decoded.tokenVersion) {
             return res.status(401).json({
                 error: 'Access denied',
                 message: 'Invalid or expired token'
@@ -24,12 +26,11 @@ const authenticate = async (req, res, next) => {
         }
 
         req.user = user;
-        req.tokenPayload = decoded;
         next();
     } catch (error) {
         return res.status(401).json({
             error: 'Access denied',
-            message: error.message
+            message: 'Invalid or expired token'
         });
     }
 };
@@ -67,154 +68,52 @@ const requireTeacher = requireRole(['teacher', 'admin']);
 // Require student role
 const requireStudent = requireRole('student');
 
-// Optional authentication - doesn't require token but loads user if provided
-const optionalAuth = async (req, res, next) => {
-    try {
-        const token = req.header('Authorization')?.replace('Bearer ', '');
-        
-        if (token) {
-            const decoded = verifyToken(token);
-            const user = await User.query().findById(decoded.id);
-            
-            if (user && user.is_active) {
-                req.user = user;
-                req.tokenPayload = decoded;
-            }
-        }
-        
-        next();
-    } catch (error) {
-        // If token is invalid, just continue without user
-        next();
-    }
-};
+const deny = (res, status, message) => res.status(status).json({
+    error: { 400: 'Bad request', 403: 'Access denied', 404: 'Not found' }[status], message
+});
 
-// Check if user owns resource or is admin
-const ownerOrAdmin = (userIdField = 'user_id') => {
-    return (req, res, next) => {
-        if (!req.user) {
-            return res.status(401).json({
-                error: 'Access denied',
-                message: 'Authentication required'
-            });
-        }
+/**
+ * Load the course a request is about and work out the user's part in it.
+ * `findCourseId` says where the course id comes from for that route.
+ */
+const loadCourse = (findCourseId) => asyncHandler(async (req, res, next) => {
+    const courseId = await findCourseId(req);
+    const course = courseId && await Course.query().findById(courseId);
+    if (!course) return deny(res, 404, 'Course not found');
 
-        const resourceUserId = req.params[userIdField] || req.body[userIdField];
-        const currentUserId = req.user.id;
-        const isAdmin = req.user.role === 'admin';
+    req.course = course;
+    req.canManageCourse = req.user.role === 'admin' || course.instructor_id === req.user.id;
+    return next();
+});
 
-        if (resourceUserId !== currentUserId && !isAdmin) {
-            return res.status(403).json({
-                error: 'Access denied',
-                message: 'You can only access your own resources'
-            });
-        }
+const courseFromParams = loadCourse((req) => req.params.courseId);
+const courseFromBody = loadCourse((req) => req.body.course_id);
+const courseFromQuiz = loadCourse(async (req) => {
+    req.quiz = await Quiz.query().findById(req.params.quizId);
+    return req.quiz?.course_id;
+});
 
-        next();
-    };
-};
+// Use after one of the loaders above
+const requireCourseManager = (req, res, next) => (
+    req.canManageCourse ? next() : deny(res, 403, 'You must be the course instructor or an admin')
+);
 
-// Check if user is enrolled in course
-const requireCourseEnrollment = async (req, res, next) => {
-    try {
-        if (!req.user) {
-            return res.status(401).json({
-                error: 'Access denied',
-                message: 'Authentication required'
-            });
-        }
-
-        const courseId = req.params.courseId || req.body.course_id;
-        
-        if (!courseId) {
-            return res.status(400).json({
-                error: 'Bad request',
-                message: 'Course ID is required'
-            });
-        }
-
-        const { Enrollment } = require('../models');
-        const enrollment = await Enrollment.query()
-            .findOne({
-                student_id: req.user.id,
-                course_id: courseId,
-                status: 'active'
-            });
-
-        if (!enrollment && req.user.role !== 'admin') {
-            return res.status(403).json({
-                error: 'Access denied',
-                message: 'You must be enrolled in this course'
-            });
-        }
-
-        req.enrollment = enrollment;
-        next();
-    } catch (error) {
-        return res.status(500).json({
-            error: 'Internal server error',
-            message: error.message
-        });
-    }
-};
-
-// Check if user is course instructor or admin
-const requireCourseInstructor = async (req, res, next) => {
-    try {
-        if (!req.user) {
-            return res.status(401).json({
-                error: 'Access denied',
-                message: 'Authentication required'
-            });
-        }
-
-        const courseId = req.params.courseId || req.body.course_id;
-        
-        if (!courseId) {
-            return res.status(400).json({
-                error: 'Bad request',
-                message: 'Course ID is required'
-            });
-        }
-
-        const { Course } = require('../models');
-        const course = await Course.query().findById(courseId);
-
-        if (!course) {
-            return res.status(404).json({
-                error: 'Not found',
-                message: 'Course not found'
-            });
-        }
-
-        const isInstructor = course.instructor_id === req.user.id;
-        const isAdmin = req.user.role === 'admin';
-
-        if (!isInstructor && !isAdmin) {
-            return res.status(403).json({
-                error: 'Access denied',
-                message: 'You must be the course instructor or admin'
-            });
-        }
-
-        req.course = course;
-        next();
-    } catch (error) {
-        return res.status(500).json({
-            error: 'Internal server error',
-            message: error.message
-        });
-    }
-};
+const requireCourseMember = asyncHandler(async (req, res, next) => {
+    if (req.canManageCourse) return next();
+    const enrollment = await Enrollment.query().findOne({
+        student_id: req.user.id, course_id: req.course.id, status: 'active'
+    });
+    return enrollment ? next() : deny(res, 403, 'You must be enrolled in this course');
+});
 
 module.exports = {
     authenticate,
-    requireRole,
     requireAdmin,
     requireTeacher,
     requireStudent,
-    optionalAuth,
-    ownerOrAdmin,
-    requireCourseEnrollment,
-    requireCourseInstructor
+    courseFromParams,
+    courseFromBody,
+    courseFromQuiz,
+    requireCourseManager,
+    requireCourseMember
 };

@@ -55,16 +55,8 @@ class QuizAttempt extends Model {
     }
 
     // Virtual properties
-    get duration() {
-        if (!this.start_time || !this.end_time) return null;
-        
-        const start = new Date(this.start_time);
-        const end = new Date(this.end_time);
-        return Math.floor((end - start) / 1000); // Duration in seconds
-    }
-
     get formattedDuration() {
-        if (!this.total_time) return 'N/A';
+        if (this.total_time === null) return 'N/A';
         
         const minutes = Math.floor(this.total_time / 60);
         const seconds = this.total_time % 60;
@@ -74,13 +66,6 @@ class QuizAttempt extends Model {
     // Methods
     async $beforeInsert() {
         this.start_time = new Date().toISOString();
-    }
-
-    async $beforeUpdate() {
-        if (this.is_completed && !this.end_time) {
-            this.end_time = new Date().toISOString();
-            this.total_time = this.duration;
-        }
     }
 
     // Static methods
@@ -100,16 +85,16 @@ class QuizAttempt extends Model {
         });
     }
 
-    static async completeAttempt(attemptId, answers, score, percentage) {
-        return this.query()
-            .findById(attemptId)
-            .patch({
-                answers,
-                score,
-                percentage,
-                is_completed: true,
-                end_time: new Date().toISOString()
-            });
+    async complete(answers, score, percentage) {
+        const endTime = new Date();
+        return this.$query().patchAndFetch({
+            answers,
+            score,
+            percentage,
+            is_completed: true,
+            end_time: endTime.toISOString(),
+            total_time: Math.floor((endTime - new Date(this.start_time)) / 1000)
+        });
     }
 
     static async getUserQuizHistory(userId, limit = 10, offset = 0) {
@@ -126,7 +111,8 @@ class QuizAttempt extends Model {
         return this.query()
             .where('quiz_id', quizId)
             .where('is_completed', true)
-            .withGraphFetched('student')
+            .withGraphFetched('student(publicName)')
+            .modifiers({ publicName: (query) => query.select('id', 'first_name', 'last_name') })
             .orderBy('percentage', 'desc')
             .orderBy('total_time', 'asc')
             .limit(limit);

@@ -1,7 +1,16 @@
 const { ChatMessage } = require('../models');
+const { readPage } = require('../utils');
 const { asyncHandler } = require('../middleware/errorMiddleware');
 const { body, validationResult } = require('express-validator');
 const aiService = require('../services/aiService');
+
+const sendAIError = (res, error, message) => {
+    const missingKey = error.statusCode === 503;
+    res.status(missingKey ? 503 : 502).json({
+        error: 'AI service error',
+        message: missingKey ? error.message : message
+    });
+};
 
 // Validation rules
 const chatValidation = [
@@ -32,7 +41,7 @@ const chat = asyncHandler(async (req, res) => {
     if (!errors.isEmpty()) {
         return res.status(400).json({
             error: 'Validation failed',
-            details: errors.array()
+            details: errors.array().map(({ path, msg }) => ({ field: path, message: msg }))
         });
     }
 
@@ -63,11 +72,7 @@ const chat = asyncHandler(async (req, res) => {
             metadata: aiResponse.metadata
         });
     } catch (error) {
-        console.error('AI Chat Error:', error);
-        res.status(500).json({
-            error: 'AI service error',
-            message: 'Failed to generate AI response'
-        });
+        sendAIError(res, error, 'Failed to generate AI response');
     }
 });
 
@@ -77,7 +82,7 @@ const summarize = asyncHandler(async (req, res) => {
     if (!errors.isEmpty()) {
         return res.status(400).json({
             error: 'Validation failed',
-            details: errors.array()
+            details: errors.array().map(({ path, msg }) => ({ field: path, message: msg }))
         });
     }
 
@@ -93,11 +98,7 @@ const summarize = asyncHandler(async (req, res) => {
             key_points: summary.keyPoints
         });
     } catch (error) {
-        console.error('AI Summarize Error:', error);
-        res.status(500).json({
-            error: 'AI service error',
-            message: 'Failed to summarize content'
-        });
+        sendAIError(res, error, 'Failed to summarize content');
     }
 });
 
@@ -107,7 +108,7 @@ const generateQuiz = asyncHandler(async (req, res) => {
     if (!errors.isEmpty()) {
         return res.status(400).json({
             error: 'Validation failed',
-            details: errors.array()
+            details: errors.array().map(({ path, msg }) => ({ field: path, message: msg }))
         });
     }
 
@@ -135,11 +136,7 @@ const generateQuiz = asyncHandler(async (req, res) => {
             }
         });
     } catch (error) {
-        console.error('AI Quiz Generation Error:', error);
-        res.status(500).json({
-            error: 'AI service error',
-            message: 'Failed to generate quiz'
-        });
+        sendAIError(res, error, 'Failed to generate quiz');
     }
 });
 
@@ -149,7 +146,7 @@ const explain = asyncHandler(async (req, res) => {
     if (!errors.isEmpty()) {
         return res.status(400).json({
             error: 'Validation failed',
-            details: errors.array()
+            details: errors.array().map(({ path, msg }) => ({ field: path, message: msg }))
         });
     }
 
@@ -165,29 +162,25 @@ const explain = asyncHandler(async (req, res) => {
             difficulty_level: level
         });
     } catch (error) {
-        console.error('AI Explain Error:', error);
-        res.status(500).json({
-            error: 'AI service error',
-            message: 'Failed to generate explanation'
-        });
+        sendAIError(res, error, 'Failed to generate explanation');
     }
 });
 
 // Get AI chat history
 const getChatHistory = asyncHandler(async (req, res) => {
-    const { limit = 20, offset = 0 } = req.query;
+    const { page, limit, offset } = readPage(req.query);
     
     const history = await ChatMessage.query()
         .where('user_id', req.user.id)
         .orderBy('created_at', 'desc')
-        .limit(parseInt(limit))
-        .offset(parseInt(offset));
+        .limit(limit)
+        .offset(offset);
 
     res.json({
         history,
         pagination: {
-            limit: parseInt(limit),
-            offset: parseInt(offset)
+            page,
+            limit
         }
     });
 });
@@ -207,7 +200,7 @@ const clearChatHistory = asyncHandler(async (req, res) => {
 const gradeEssay = asyncHandler(async (req, res) => {
     const { essay, rubric, max_score = 100 } = req.body;
 
-    if (!essay || essay.trim().length < 50) {
+    if (typeof essay !== 'string' || essay.trim().length < 50) {
         return res.status(400).json({
             error: 'Bad request',
             message: 'Essay must be at least 50 characters long'
@@ -224,17 +217,17 @@ const gradeEssay = asyncHandler(async (req, res) => {
             suggestions: grading.suggestions
         });
     } catch (error) {
-        console.error('AI Essay Grading Error:', error);
-        res.status(500).json({
-            error: 'AI service error',
-            message: 'Failed to grade essay'
-        });
+        sendAIError(res, error, 'Failed to grade essay');
     }
 });
 
 // Get study recommendations
 const getStudyRecommendations = asyncHandler(async (req, res) => {
     const { subject, topics, current_level, target_level, time_available } = req.body;
+
+    if (!subject || !Array.isArray(topics) || topics.length === 0) {
+        return res.status(400).json({ error: 'Bad request', message: 'A subject and a list of topics are required' });
+    }
 
     try {
         const recommendations = await aiService.getStudyRecommendations({
@@ -253,11 +246,7 @@ const getStudyRecommendations = asyncHandler(async (req, res) => {
             resources: recommendations.resources
         });
     } catch (error) {
-        console.error('AI Study Recommendations Error:', error);
-        res.status(500).json({
-            error: 'AI service error',
-            message: 'Failed to generate study recommendations'
-        });
+        sendAIError(res, error, 'Failed to generate study recommendations');
     }
 });
 

@@ -1,10 +1,17 @@
-const { Configuration, OpenAIApi } = require('openai');
+const OpenAI = require('openai');
 
-// Configure OpenAI
-const configuration = new Configuration({
-    apiKey: process.env.OPENAI_API_KEY,
-});
-const openai = new OpenAIApi(configuration);
+let client;
+
+/** Create the client on first use, so the API also runs without an OpenAI key. */
+const chat = (options) => {
+    if (!process.env.OPENAI_API_KEY) {
+        const error = new Error('The AI service is not configured. Set OPENAI_API_KEY.');
+        error.statusCode = 503;
+        throw error;
+    }
+    client = client || new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+    return client.chat.completions.create(options);
+};
 
 class AIService {
     constructor() {
@@ -35,7 +42,7 @@ class AIService {
                 systemPrompt += `\n\nAdditional context: ${context}`;
             }
 
-            const response = await openai.createChatCompletion({
+            const response = await chat({
                 model: this.model,
                 messages: [
                     { role: 'system', content: systemPrompt },
@@ -45,17 +52,17 @@ class AIService {
                 temperature: this.temperature
             });
 
-            const aiResponse = response.data.choices[0].message.content;
+            const aiResponse = response.choices[0].message.content;
             
             return {
                 text: aiResponse,
                 metadata: {
                     model: this.model,
-                    tokens_used: response.data.usage.total_tokens,
-                    response_time: response.headers['request-duration'] || 'unknown'
+                    tokens_used: response.usage?.total_tokens
                 }
             };
         } catch (error) {
+            if (error.statusCode === 503) throw error;
             console.error('OpenAI API Error:', error);
             throw new Error('Failed to generate AI response');
         }
@@ -71,21 +78,21 @@ class AIService {
 
             Summary:`;
 
-            const response = await openai.createChatCompletion({
+            const response = await chat({
                 model: this.model,
                 messages: [
                     { role: 'system', content: 'You are an expert at summarizing educational content. Provide clear, concise summaries that capture the essential information.' },
                     { role: 'user', content: prompt }
                 ],
-                max_tokens: Math.floor(maxLength / 4), // Rough estimate
+                max_tokens: Math.ceil(maxLength / 2), // Generous: tokens are usually 3-4 characters
                 temperature: 0.3 // Lower temperature for more consistent summaries
             });
 
-            const summary = response.data.choices[0].message.content;
+            const summary = response.choices[0].message.content;
             
             // Extract key points
             const keyPointsPrompt = `Based on the summary above, list 3-5 key points as bullet points:`;
-            const keyPointsResponse = await openai.createChatCompletion({
+            const keyPointsResponse = await chat({
                 model: this.model,
                 messages: [
                     { role: 'system', content: 'Extract key points from educational content.' },
@@ -99,9 +106,10 @@ class AIService {
 
             return {
                 text: summary,
-                keyPoints: keyPointsResponse.data.choices[0].message.content.split('\n').filter(point => point.trim())
+                keyPoints: keyPointsResponse.choices[0].message.content.split('\n').filter(point => point.trim())
             };
         } catch (error) {
+            if (error.statusCode === 503) throw error;
             console.error('OpenAI Summarize Error:', error);
             throw new Error('Failed to summarize content');
         }
@@ -146,7 +154,7 @@ Format the response as JSON with the following structure:
   ]
 }`;
 
-            const response = await openai.createChatCompletion({
+            const response = await chat({
                 model: this.model,
                 messages: [
                     { role: 'system', content: 'You are an expert educational content creator. Generate high-quality quiz questions based on provided content.' },
@@ -156,7 +164,7 @@ Format the response as JSON with the following structure:
                 temperature: 0.7
             });
 
-            const quizData = JSON.parse(response.data.choices[0].message.content);
+            const quizData = JSON.parse(response.choices[0].message.content);
             
             // Calculate estimated time (assuming 1-2 minutes per question)
             const estimatedTime = questionCount * 1.5;
@@ -166,6 +174,7 @@ Format the response as JSON with the following structure:
                 estimatedTime: Math.ceil(estimatedTime)
             };
         } catch (error) {
+            if (error.statusCode === 503) throw error;
             console.error('OpenAI Quiz Generation Error:', error);
             throw new Error('Failed to generate quiz');
         }
@@ -182,7 +191,7 @@ Format the response as JSON with the following structure:
             2. 2-3 relevant examples
             3. 2-3 related topics for further study`;
 
-            const response = await openai.createChatCompletion({
+            const response = await chat({
                 model: this.model,
                 messages: [
                     { role: 'system', content: 'You are an expert teacher who excels at explaining complex topics in simple, understandable ways.' },
@@ -192,7 +201,7 @@ Format the response as JSON with the following structure:
                 temperature: 0.6
             });
 
-            const explanation = response.data.choices[0].message.content;
+            const explanation = response.choices[0].message.content;
             
             // Extract examples and related topics
             const examplesMatch = explanation.match(/Examples?:\s*([\s\S]*?)(?=Related|$)/i);
@@ -204,6 +213,7 @@ Format the response as JSON with the following structure:
                 relatedTopics: relatedTopicsMatch ? relatedTopicsMatch[1].split('\n').filter(t => t.trim()) : []
             };
         } catch (error) {
+            if (error.statusCode === 503) throw error;
             console.error('OpenAI Explain Error:', error);
             throw new Error('Failed to generate explanation');
         }
@@ -228,7 +238,7 @@ Essay: ${essay}
 3. Specific suggestions for improvement
 4. Breakdown by criteria (if applicable)`;
 
-            const response = await openai.createChatCompletion({
+            const response = await chat({
                 model: this.model,
                 messages: [
                     { role: 'system', content: 'You are an expert essay grader. Provide fair, constructive feedback that helps students improve their writing.' },
@@ -238,7 +248,7 @@ Essay: ${essay}
                 temperature: 0.5
             });
 
-            const gradingResponse = response.data.choices[0].message.content;
+            const gradingResponse = response.choices[0].message.content;
             
             // Extract score from response
             const scoreMatch = gradingResponse.match(/(\d+)\s*\/\s*\d+/);
@@ -251,6 +261,7 @@ Essay: ${essay}
                 suggestions: [] // Would parse suggestions from response
             };
         } catch (error) {
+            if (error.statusCode === 503) throw error;
             console.error('OpenAI Essay Grading Error:', error);
             throw new Error('Failed to grade essay');
         }
@@ -287,7 +298,7 @@ Create a structured study plan with:
 4. Practice exercises and assessments
 5. Timeline to reach target level`;
 
-            const response = await openai.createChatCompletion({
+            const response = await chat({
                 model: this.model,
                 messages: [
                     { role: 'system', content: 'You are an expert academic advisor who creates personalized study plans for university students.' },
@@ -297,7 +308,7 @@ Create a structured study plan with:
                 temperature: 0.6
             });
 
-            const studyPlan = response.data.choices[0].message.content;
+            const studyPlan = response.choices[0].message.content;
 
             // Calculate estimated duration
             const estimatedWeeks = Math.max(4, Math.ceil(topics.length * 2));
@@ -314,6 +325,7 @@ Create a structured study plan with:
                 ]
             };
         } catch (error) {
+            if (error.statusCode === 503) throw error;
             console.error('OpenAI Study Recommendations Error:', error);
             throw new Error('Failed to generate study recommendations');
         }

@@ -16,30 +16,31 @@ const {
     quizValidation,
     questionValidation
 } = require('../controllers/quizController');
-const { 
-    requireTeacher, 
-    requireCourseInstructor,
-    requireCourseEnrollment 
+const {
+    requireStudent,
+    requireTeacher,
+    courseFromBody,
+    courseFromQuiz,
+    requireCourseManager,
+    requireCourseMember
 } = require('../middleware/authMiddleware');
 
-// Quiz routes
+// Quiz attempts
 router.get('/available', getAvailableQuizzes);
 router.get('/history', getQuizHistory);
-router.get('/:id', getQuiz);
-router.get('/:id/stats', getQuizStats);
-router.get('/:id/leaderboard', getQuizLeaderboard);
-
-// Quiz management (teachers only)
-router.post('/', requireTeacher, quizValidation, createQuiz);
-router.put('/:id', requireCourseInstructor, quizValidation, updateQuiz);
-router.delete('/:id', requireCourseInstructor, deleteQuiz);
-
-// Quiz attempts
-router.post('/:quizId/start', requireCourseEnrollment, startQuizAttempt);
 router.post('/attempts/:attemptId/submit', submitQuizAnswers);
 router.get('/attempts/:attemptId/results', getQuizResults);
+router.post('/:quizId/start', requireStudent, courseFromQuiz, requireCourseMember, startQuizAttempt);
 
-// Question management
-router.post('/:quizId/questions', requireCourseInstructor, questionValidation, addQuestion);
+// Quizzes
+router.get('/:quizId', courseFromQuiz, requireCourseMember, getQuiz);
+router.get('/:quizId/leaderboard', courseFromQuiz, requireCourseMember, getQuizLeaderboard);
+router.get('/:quizId/stats', courseFromQuiz, requireCourseManager, getQuizStats);
+
+// Quiz management, for the course's teacher and admins
+router.post('/', requireTeacher, courseFromBody, requireCourseManager, quizValidation, createQuiz);
+router.put('/:quizId', courseFromQuiz, requireCourseManager, quizValidation, updateQuiz);
+router.delete('/:quizId', courseFromQuiz, requireCourseManager, deleteQuiz);
+router.post('/:quizId/questions', courseFromQuiz, requireCourseManager, questionValidation, addQuestion);
 
 module.exports = router;

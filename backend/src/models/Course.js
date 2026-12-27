@@ -25,7 +25,7 @@ class Course extends Model {
                 department: { type: ['string', 'null'], maxLength: 100 },
                 difficulty_level: { 
                     type: ['string', 'null'], 
-                    enum: ['beginner', 'intermediate', 'advanced'] 
+                    enum: ['beginner', 'intermediate', 'advanced', null] 
                 },
                 is_active: { type: 'boolean', default: true }
             }
@@ -136,44 +136,16 @@ class Course extends Model {
         };
     }
 
-    static async searchCourses(searchTerm, filters = {}) {
-        let query = this.query()
-            .where('is_active', true)
-            .where(function() {
-                this.where('title', 'ilike', `%${searchTerm}%`)
-                    .orWhere('course_code', 'ilike', `%${searchTerm}%`)
-                    .orWhere('description', 'ilike', `%${searchTerm}%`);
-            });
-
-        // Apply filters
-        if (filters.semester) {
-            query = query.where('semester', filters.semester);
-        }
-        
-        if (filters.year) {
-            query = query.where('year', filters.year);
-        }
-        
-        if (filters.department) {
-            query = query.where('department', filters.department);
-        }
-        
-        if (filters.difficulty_level) {
-            query = query.where('difficulty_level', filters.difficulty_level);
-        }
-
-        return query.withGraphFetched('instructor');
-    }
-
     static async getUserCourses(userId, role = 'student') {
         if (role === 'teacher') {
             return this.query()
                 .where('instructor_id', userId)
-                .withGraphFetched('[enrollments.students, quizzes, materials]')
+                .withGraphFetched('[enrollments.student, quizzes, materials]')
                 .orderBy('created_at', 'desc');
         } else {
             // For students, get enrolled courses
             return this.query()
+                .select('courses.*')
                 .join('enrollments', 'courses.id', 'enrollments.course_id')
                 .where('enrollments.student_id', userId)
                 .where('enrollments.status', 'active')
