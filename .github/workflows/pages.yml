@@ -1,0 +1,26 @@
+# Publishes the website on GitHub Pages. First choose "GitHub Actions" under
+# Settings > Pages, then run this workflow from the Actions tab.
+name: Deploy website
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: mkdir site && cp -r frontend/*.html frontend/css frontend/js frontend/images site/
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deployment
+        uses: actions/deploy-pages@v4
